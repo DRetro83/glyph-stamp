@@ -359,3 +359,28 @@ func makeFS(mk, format, label, part string, uid int) error {
 	}
 	return last
 }
+
+// lookInside adds the names of what is on each drive, where it is open now.
+func lookInside(ds []Drive) {
+	ms, err := mounts()
+	if err != nil {
+		return
+	}
+	in := func(path string) Inside {
+		for _, m := range ms {
+			if m.source == path {
+				return look(m.point)
+			}
+		}
+		return Inside{}
+	}
+	for i := range ds {
+		ds[i].Inside = in(ds[i].Path)
+		for k := range ds[i].Parts {
+			ds[i].Parts[k].Inside = in(ds[i].Parts[k].Path)
+		}
+		if len(ds[i].Parts) == 1 {
+			ds[i].Inside = ds[i].Parts[0].Inside
+		}
+	}
+}

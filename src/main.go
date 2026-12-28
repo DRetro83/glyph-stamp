@@ -27,7 +27,7 @@ import (
 	"github.com/ulikunitz/xz"
 )
 
-var version = "0.4.1"
+var version = "0.4.2"
 
 //go:embed ui.html
 var page string
@@ -91,6 +91,7 @@ func (a *App) lookDrives() {
 	a.looks.Lock()
 	defer a.looks.Unlock()
 	d, err := listDrives(a.home)
+	lookInside(d)
 	a.Lock()
 	defer a.Unlock()
 	a.derr = ""

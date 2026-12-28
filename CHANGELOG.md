@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2
+
+- Shows clearly when something is on a stick: how much, a bar of used and free, and the names of the files and folders, also on the "Are you sure?" page
+- Partitions shows now and after before you erase a stick, and explains GPT and MBR in plain words
+- "What goes on it?" folds up to your choice
+
 ## 0.4.1
 
 - Partitions explained in three steps: pick your stick, see what is on it now, choose what to do

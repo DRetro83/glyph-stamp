@@ -148,3 +148,11 @@ func wipeDrive(d Drive, format, label string, _ int) error {
 }
 
 func ejectDrive(Drive) {} // everything is written and flushed: it can be taken out
+
+func lookInside(ds []Drive) {
+	for i := range ds {
+		if len(ds[i].mounts) == 1 {
+			ds[i].Inside = look(ds[i].mounts[0] + `\`)
+		}
+	}
+}
