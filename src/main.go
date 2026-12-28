@@ -27,13 +27,13 @@ import (
 	"github.com/ulikunitz/xz"
 )
 
-var version = "0.2.0"
+var version = "0.3.0"
 
 //go:embed ui.html
 var page string
 
 type Job struct {
-	Kind      string   `json:"kind"` // write, wipe, get
+	Kind      string   `json:"kind"` // write, wipe, part, get
 	Name      string   `json:"name"`
 	Drive     string   `json:"drive"`
 	Tab       string   `json:"tab"`
@@ -57,6 +57,7 @@ type Job struct {
 type App struct {
 	sync.Mutex
 	home    string
+	looks   sync.Mutex
 	drives  []Drive
 	derr    string
 	found   map[string]Found
@@ -83,20 +84,27 @@ func (a *App) step(j *Job, s string, n, total int64) {
 	j.N, j.Total = n, total
 }
 
+// lookDrives: one at a time, so an older answer never replaces a newer one.
+func (a *App) lookDrives() {
+	a.looks.Lock()
+	defer a.looks.Unlock()
+	d, err := listDrives(a.home)
+	a.Lock()
+	defer a.Unlock()
+	a.derr = ""
+	if err != nil {
+		a.derr, d = err.Error(), []Drive{}
+	}
+	a.drives = d
+}
+
 func (a *App) watchDrives() {
 	for {
 		a.Lock()
 		busy := a.job != nil && a.job.End == "" && a.job.Kind != "get"
 		a.Unlock()
 		if !busy { // don't disturb a drive that is being written
-			d, err := listDrives(a.home)
-			a.Lock()
-			a.derr = ""
-			if err != nil {
-				a.derr, d = err.Error(), []Drive{}
-			}
-			a.drives = d
-			a.Unlock()
+			a.lookDrives()
 		}
 		time.Sleep(drivePause)
 	}
@@ -153,6 +161,9 @@ func (a *App) start(j *Job, run func(ctx context.Context, j *Job) error) error {
 	go func() {
 		err := run(ctx, j)
 		cancel()
+		if j.Kind != "get" { // show what is on it now, not what was
+			a.lookDrives()
+		}
 		a.Lock()
 		defer a.Unlock()
 		if err != nil {
@@ -241,7 +252,7 @@ func (a *App) runHelper(ctx context.Context, j *Job, args []string, feed func(w 
 			a.Unlock()
 		case "write":
 			a.step(j, "write", m.N, j.size)
-		case "check", "wipe":
+		case "check", "wipe", "part":
 			a.step(j, m.Phase, m.N, m.Total)
 		}
 	}
@@ -497,6 +508,30 @@ func (a *App) handler(root, host string) http.Handler {
 			return a.runHelper(context.Background(), j, []string{"wipe", "--id", d.ID, "--home", a.home, "--fs", fs, "--uid", fmt.Sprint(max(0, userID()))}, nil)
 		})
 	})
+	post("part", func(q map[string]any) error {
+		d, err := drive(q)
+		if err != nil {
+			return err
+		}
+		n := func(k string) int64 { f, _ := q[k].(float64); return int64(f) }
+		c := Change{Op: str(q, "op"), Table: str(q, "table"), Num: int(n("num")), Start: n("start"), Size: n("size"), Format: str(q, "fs"), Label: str(q, "label")}
+		if c.Label == "" {
+			c.Label = "USB"
+		}
+		if c.Format == "fat32" {
+			c.Label = strings.ToUpper(c.Label)
+		}
+		if !labelOK.MatchString(c.Label) {
+			return fail("label", "")
+		}
+		if err := checkChange(d, c); err != nil {
+			return err
+		}
+		return a.start(&Job{Kind: "part", Drive: d.Name, Name: c.Op, Steps: []string{"auth", "part"}}, func(ctx context.Context, j *Job) error {
+			return a.runHelper(context.Background(), j, []string{"part", "--id", d.ID, "--home", a.home, "--uid", fmt.Sprint(max(0, userID())), "--op", c.Op, "--table", c.Table,
+				"--num", fmt.Sprint(c.Num), "--start", fmt.Sprint(c.Start), "--size", fmt.Sprint(c.Size), "--fs", c.Format, "--label", c.Label}, nil)
+		})
+	})
 	post("get", func(q map[string]any) error { // download only: one item, or everything
 		var todo []Item
 		if it, ok := a.item(str(q, "item")); ok {
@@ -532,7 +567,7 @@ func (a *App) handler(root, host string) http.Handler {
 	post("stop", func(map[string]any) error {
 		a.Lock()
 		defer a.Unlock()
-		if a.job != nil && a.job.End == "" && a.job.Kind != "wipe" {
+		if a.job != nil && a.job.End == "" && a.job.Kind != "wipe" && a.job.Kind != "part" {
 			a.job.cancel()
 		}
 		return nil

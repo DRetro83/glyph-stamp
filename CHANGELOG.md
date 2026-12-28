@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Partitions (Linux): see what is on a stick, SD card or external disk, make, format and delete partitions, and make a new GPT or MBR layout, with a preview of now and after. exFAT, FAT32, NTFS, ext4 and Btrfs. The same drives are left out as before: never your system's drive
+
 ## 0.2.0
 
 - Start screen with the Glyph Stamp logo and a few real checks (folder, downloads, library, permission, sticks). Any key or click skips it; the button at the bottom turns it off

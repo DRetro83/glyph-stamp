@@ -35,9 +35,9 @@ func (a anyStr) yes() bool  { return a == "true" || a == "1" }
 func (a anyStr) int() int64 { n, _ := strconv.ParseInt(string(a), 10, 64); return n }
 
 type blk struct {
-	Name, Path, Type, Size, Tran, Rm, Ro, Model, Serial, Label, Fsused, Mountpoint anyStr
-	MajMin                                                                         anyStr `json:"maj:min"`
-	Children                                                                       []blk
+	Name, Path, Type, Size, Tran, Rm, Ro, Model, Serial, Label, Fsused, Mountpoint, Fstype, Pttype anyStr
+	MajMin                                                                                         anyStr `json:"maj:min"`
+	Children                                                                                       []blk
 }
 
 type mount struct{ dev, point, source string }
@@ -85,12 +85,38 @@ func systemPoint(p string) bool {
 	return false
 }
 
+// tableOf looks on the drive itself when it may (the helper always can), otherwise it takes the system's word.
+func tableOf(dev, said string) string {
+	f, err := os.Open(dev)
+	if err != nil {
+		return said
+	}
+	defer f.Close()
+	b := make([]byte, 8192)
+	if _, err := io.ReadFull(f, b); err != nil {
+		return said
+	}
+	switch {
+	case string(b[512:520]) == "EFI PART" || string(b[4096:4104]) == "EFI PART":
+		return "gpt"
+	case b[510] == 0x55 && b[511] == 0xaa:
+		return "dos"
+	}
+	return ""
+}
+
+func sysInt(p string) int64 {
+	b, _ := os.ReadFile(p)
+	n, _ := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
+	return n
+}
+
 func under(p, dir string) bool {
 	return dir == "/" || p == dir || strings.HasPrefix(p, strings.TrimSuffix(dir, "/")+"/")
 }
 
 func listDrives(home string) ([]Drive, error) {
-	cols := "NAME,PATH,TYPE,SIZE,TRAN,RM,RO,MODEL,SERIAL,LABEL,FSUSED,MOUNTPOINT,MAJ:MIN"
+	cols := "NAME,PATH,TYPE,SIZE,TRAN,RM,RO,MODEL,SERIAL,LABEL,FSUSED,MOUNTPOINT,FSTYPE,PTTYPE,MAJ:MIN"
 	b, err := exec.Command("lsblk", "-J", "-b", "-o", cols).Output()
 	if err != nil {
 		return nil, err
@@ -175,6 +201,17 @@ func listDrives(home string) ([]Drive, error) {
 			}
 		}
 		walk(d, true)
+		r.Table, r.Whole, r.Parts = tableOf(string(d.Path), string(d.Pttype)), d.Fstype != "", []Part{}
+		for _, c := range d.Children {
+			if c.Type != "part" {
+				continue
+			}
+			dir := "/sys/class/block/" + string(c.Name) + "/" // always counted in 512 bytes
+			p := Part{Num: int(sysInt(dir + "partition")), Path: string(c.Path), Start: sysInt(dir+"start") * 512, Size: sysInt(dir+"size") * 512,
+				FS: string(c.Fstype), Label: string(c.Label), Used: c.Fsused.int()}
+			r.Parts = append(r.Parts, p)
+		}
+		r.Gaps = append([]gap{}, gaps(r)...)
 		if !system {
 			drives = append(drives, r)
 		}
@@ -235,21 +272,11 @@ func wipeDrive(d Drive, format, label string, uid int) error {
 	if d.Size >= 2<<40 {
 		return fail("large", "")
 	}
-	var mk string
-	var ptype byte
-	switch format {
-	case "exfat":
-		mk, ptype = tool("mkfs.exfat"), 0x07
-	case "fat32":
-		mk, ptype = tool("mkfs.vfat", "mkfs.fat"), 0x0c
-	case "ext4":
-		mk, ptype = tool("mkfs.ext4"), 0x83
-	default:
-		return fail("usage", format)
+	mk, err := fsTool(format) // look before anything is erased
+	if err != nil {
+		return err
 	}
-	if mk == "" { // look before anything is erased
-		return fail("tool", map[string]string{"exfat": "exfatprogs", "fat32": "dosfstools", "ext4": "e2fsprogs"}[format])
-	}
+	ptype := map[string]byte{"exfat": 0x07, "ntfs": 0x07, "fat32": 0x0c, "ext4": 0x83, "btrfs": 0x83}[format]
 	f, err := openDrive(d)
 	if err != nil {
 		return err
@@ -286,40 +313,35 @@ func wipeDrive(d Drive, format, label string, uid int) error {
 	}
 	reread(f)
 	f.Close()
-	part := d.Path + "1"
-	if c := d.Path[len(d.Path)-1]; c >= '0' && c <= '9' {
-		part = d.Path + "p1"
-	}
+	part := partPath(d.Path, 1)
 	emit(msg{Phase: "wipe", N: 50, Total: 100})
-	if u := tool("udevadm"); u != "" {
-		_ = exec.Command(u, "settle", "--timeout=5").Run()
+	if err := waitPart(d.Path, part, start*512, (d.Size/512-start)*512); err != nil {
+		return err
 	}
-	for i := 0; ; i++ {
-		if _, err := os.Stat(part); err == nil {
-			break
-		}
-		if x := tool("partx"); i == 15 && x != "" { // the kernel did not look by itself
-			_ = exec.Command(x, "-u", d.Path).Run()
-		}
-		if i == 50 {
-			return fail("replug", part)
-		}
-		time.Sleep(100 * time.Millisecond)
+	closePart(part)
+	err = makeFS(mk, format, label, part, uid)
+	settle(d.Path)
+	return err
+}
+
+func ejectDrive(d Drive) {
+	syscall.Sync()
+	if d.Kind != "sd" { // a built-in card reader must stay on
+		_ = exec.Command("udisksctl", "power-off", "-b", d.Path).Run()
 	}
-	// a desktop can open the new partition by itself: close it again
-	if ms, err := mounts(); err == nil {
-		for _, m := range ms {
-			if m.source == part {
-				_ = exec.Command("umount", m.point).Run()
-			}
-		}
-	}
+}
+
+func makeFS(mk, format, label, part string, uid int) error {
 	var tries [][]string
 	switch format {
 	case "exfat":
 		tries = [][]string{{"-L", label, part}, {"-n", label, part}} // exfatprogs, exfat-utils
 	case "fat32":
 		tries = [][]string{{"-F", "32", "-n", label, part}}
+	case "ntfs":
+		tries = [][]string{{"-Q", "-F", "-L", label, part}}
+	case "btrfs":
+		tries = [][]string{{"-q", "-f", "-L", label, part}}
 	case "ext4":
 		tries = [][]string{{"-q", "-F", "-L", label, "-E", fmt.Sprintf("root_owner=%d:%d", uid, uid), part}}
 	}
@@ -333,11 +355,4 @@ func wipeDrive(d Drive, format, label string, uid int) error {
 		last = fail("format", strings.TrimSpace(string(o)))
 	}
 	return last
-}
-
-func ejectDrive(d Drive) {
-	syscall.Sync()
-	if d.Kind != "sd" { // a built-in card reader must stay on
-		_ = exec.Command("udisksctl", "power-off", "-b", d.Path).Run()
-	}
 }

@@ -204,7 +204,7 @@ func writeImage(d device, size int64, in io.Reader, check bool, dropCache func()
 	return nil
 }
 
-var labelOK = regexp.MustCompile(`^[A-Z0-9_-]{1,11}$`)
+var labelOK = regexp.MustCompile(`^[A-Za-z0-9_-]{1,11}$`)
 
 // helper is what runs as administrator. It looks for the drive again by itself and
 // refuses anything that is not on its own list of safe drives.
@@ -217,6 +217,12 @@ func helper(args []string) int {
 	format := fs.String("fs", "exfat", "")
 	label := fs.String("label", "USB", "")
 	uid := fs.Int("uid", 0, "")
+	var c Change
+	fs.StringVar(&c.Op, "op", "", "")
+	fs.StringVar(&c.Table, "table", "", "")
+	fs.IntVar(&c.Num, "num", 0, "")
+	fs.Int64Var(&c.Start, "start", 0, "")
+	fs.Int64Var(&c.Size, "size", 0, "")
 	what := args[0]
 	_ = fs.Parse(args[1:])
 	err := func() error {
@@ -249,6 +255,14 @@ func helper(args []string) int {
 				return fail("label", "")
 			}
 			if err := wipeDrive(*d, *format, *label, *uid); err != nil {
+				return err
+			}
+		case "part":
+			if !labelOK.MatchString(*label) {
+				return fail("label", "")
+			}
+			c.Format, c.Label = *format, *label
+			if err := changeDrive(*d, c, *uid); err != nil {
 				return err
 			}
 		default:

@@ -19,7 +19,7 @@ jobs:
         with:
           go-version: '1.24'
           cache: false
-      - run: sudo apt-get update && sudo apt-get install -y dosfstools exfatprogs xz-utils
+      - run: sudo apt-get update && sudo apt-get install -y dosfstools exfatprogs ntfs-3g btrfs-progs fdisk xz-utils
       - name: Tests, on loop devices
         run: sudo env "PATH=$PATH" tests/run.sh
       - name: Build

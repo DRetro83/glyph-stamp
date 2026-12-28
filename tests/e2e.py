@@ -15,14 +15,16 @@ bad=[]
 import threading
 def udev(): # what udev does on a real pc: make the partition's device file
     while 1:
-        n=S[5:];x=f'/sys/block/{n}/{n}p1/dev';q=S+'p1'
+        n=S[5:]
         try:
-            if os.path.exists(x):
-                a,b=map(int,open(x).read().split(':'))
-                if not os.path.exists(q) or os.stat(q).st_rdev!=os.makedev(a,b):
-                    if os.path.exists(q):os.unlink(q)
-                    os.mknod(q,0o60600,os.makedev(a,b))
-            elif os.path.exists(q):os.unlink(q)
+            for k in(1,2,3):
+                x=f'/sys/block/{n}/{n}p{k}/dev';q=f'{S}p{k}'
+                if os.path.exists(x):
+                    a,b=map(int,open(x).read().split(':'))
+                    if not os.path.exists(q) or os.stat(q).st_rdev!=os.makedev(a,b):
+                        if os.path.exists(q):os.unlink(q)
+                        os.mknod(q,0o60600,os.makedev(a,b))
+                elif os.path.exists(q):os.unlink(q)
         except OSError:pass
         time.sleep(.02)
 threading.Thread(target=udev,daemon=True).start()
@@ -47,6 +49,8 @@ def dev(p):
         for d in st()['drives']:
             if d['path']==p:return d['id']
         time.sleep(.1)
+def sha_at(o,n):
+    sh('blockdev --flushbufs '+S);f=open(S,'rb');f.seek(o);return hashlib.sha256(f.read(n)).hexdigest()
 def sha(p,n):
     sh(f'blockdev --flushbufs {p}');return hashlib.sha256(open(p,'rb').read(n)).hexdigest()
 def proef():
@@ -101,6 +105,33 @@ try:
     api('get',all=True);j=wait();s=st();ok('alles downloaden',j['end']=='done' and all(x['found']['have'] for x in s['items']),j)
     for k,t in(('exfat','exfat'),('fat32','vfat'),('ext4','ext4')):
         api('wipe',drive=dev(S),fs=k);j=wait();time.sleep(.2);ok('leegmaken '+k,j['end']=='done' and proef() and sh(f'blkid -p -o value -s TYPE {S}p1')==t,(j,sh(f'blkid -p {S}p1; ls /dev/loop*')))
+    # ---- partitions
+    def D(p=S):
+        time.sleep(.3)
+        for _ in range(60):
+            x=[d for d in st()['drives'] if d['path']==p]
+            if x and st()['job'] is None:return x[0]
+            time.sleep(.1)
+    def fresh(n):
+        for _ in range(60):
+            d=D()
+            if len(d['parts'])==n:return d
+            time.sleep(.1)
+        return d
+    def do(**q):
+        r=api('part',drive=D()['id'],**q)
+        return r if r['code'] else wait()
+    G=1<<20
+    for tb in('gpt','dos'):
+        j=do(op='table',table=tb);d=fresh(0);ok(tb+': nieuwe indeling',j['end']=='done' and d['table']==tb and len(d['gaps'])==1,(j,d))
+        for k,fs in enumerate(('ext4','fat32')):
+            g=d['gaps'][-1];j=do(op='add',start=g['start'],size=40*G,fs=fs,label='Deel'+str(k));d=fresh(k+1)
+            p=d['parts'][-1];ok(f'{tb}: partitie {fs}',j['end']=='done' and p['start']==g['start'] and p['size']==40*G and sh('blkid -p -o value -s TYPE '+p['path'])==fs.replace('fat32','vfat'),(j,d))
+        a,b=d['parts'];keep=sha_at(a['start'],a['size'])
+        j=do(op='format',num=b['num'],start=b['start'],size=b['size'],fs='ntfs',label='Win');ok(tb+': naar NTFS, buur blijft gelijk',j['end']=='done' and sh('blkid -p -o value -s TYPE '+b['path'])=='ntfs' and sha_at(a['start'],a['size'])==keep,j)
+        ok(tb+': verkeerde plaats geweigerd',do(op='delete',num=a['num'],start=b['start'],size=b['size'])['code']=='changed' and do(op='add',start=a['start'],size=40*G,fs='ext4')['code']=='changed')
+        j=do(op='delete',num=b['num'],start=b['start'],size=b['size']);d=fresh(1);ok(tb+': verwijderen, buur blijft gelijk',j['end']=='done' and len(d['parts'])==1 and sha_at(a['start'],a['size'])==keep,(j,d))
+    sys0=sha(SYS,1<<20);ok('partities: systeemschijf geweigerd','"gone"' in h('part','--id',idd,'--op','table','--table','gpt') and sha(SYS,1<<20)==sys0)
     try:c=op.open(U.Request(u+'api/state',headers={'Host':'evil.com'})).status
     except Exception as e:c=e.code
     ok('andere website komt er niet in',c==404)
