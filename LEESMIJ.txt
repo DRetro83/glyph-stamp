@@ -1,0 +1,26 @@
+GLYPH STAMP (testversie)
+Zet een ISO op een USB-stick, of een IMG op een SD-kaart. Hoort bij Glyph.
+
+STARTEN
+  Linux    Open een terminal in deze map en typ:  sh Glyph-Stamp.sh
+           In je startmenu zetten:                sh Glyph-Stamp.sh --menu
+           Alleen kijken welke sticks hij ziet:   sh Glyph-Stamp.sh --list
+  Windows  Dubbelklik Glyph-Stamp.exe (64-bit Windows 10 of 11) en zeg Ja.
+           Windows kan waarschuwen, want het programma is niet ondertekend:
+           Meer informatie > Toch uitvoeren.
+Het venster opent in je browser. Alles blijft op je eigen pc.
+
+DE MAPPEN
+  ISO          hier komen de downloads, en hier kan je zelf .iso-bestanden zetten
+  IMG          hetzelfde voor .img, .img.xz en .img.gz
+  library.txt  je eigen adressen (komt er vanzelf bij na de eerste start)
+Submappen mogen, bijvoorbeeld ISO/Arch.
+
+OP EEN STICK MEENEMEN
+  Kopieer deze hele map naar een stick met exFAT. Je hebt dan een tweede stick nodig
+  om op te schrijven: de stick met dit programma wordt nooit gewist.
+
+LET OP
+  Schrijven wist alles op de gekozen stick of kaart. Kijk goed na welke je kiest.
+  Nodig op Linux: pkexec (staat op bijna elk bureaublad), en voor leegmaken met
+  exFAT het pakket exfatprogs, met FAT32 het pakket dosfstools.

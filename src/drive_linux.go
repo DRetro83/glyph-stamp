@@ -1,0 +1,343 @@
+package main
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// allowTest is only filled in the test build (testhook.go).
+var allowTest = func(name string) bool { return false }
+
+type anyStr string // lsblk writes numbers and booleans as text in older versions
+
+func (a *anyStr) UnmarshalJSON(b []byte) error {
+	s := strings.Trim(string(b), `"`)
+	if s == "null" {
+		s = ""
+	}
+	var q string
+	if len(b) > 0 && b[0] == '"' && json.Unmarshal(b, &q) == nil {
+		s = q
+	}
+	*a = anyStr(s)
+	return nil
+}
+func (a anyStr) yes() bool  { return a == "true" || a == "1" }
+func (a anyStr) int() int64 { n, _ := strconv.ParseInt(string(a), 10, 64); return n }
+
+type blk struct {
+	Name, Path, Type, Size, Tran, Rm, Ro, Model, Serial, Label, Fsused, Mountpoint anyStr
+	MajMin                                                                         anyStr `json:"maj:min"`
+	Children                                                                       []blk
+}
+
+type mount struct{ dev, point, source string }
+
+func unescape(s string) string {
+	return strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`).Replace(s)
+}
+
+func mounts() ([]mount, error) {
+	b, err := os.ReadFile("/proc/self/mountinfo")
+	if err != nil {
+		return nil, err
+	}
+	var r []mount
+	for _, l := range strings.Split(string(b), "\n") {
+		f := strings.Fields(l)
+		if len(f) < 10 {
+			continue
+		}
+		m := mount{dev: f[2], point: unescape(f[4])}
+		for i, x := range f {
+			if x == "-" && i+2 < len(f) {
+				m.source = unescape(f[i+2])
+				if p, err := filepath.EvalSymlinks(m.source); err == nil {
+					m.source = p
+				}
+			}
+		}
+		r = append(r, m)
+	}
+	return r, nil
+}
+
+// systemPoint: a drive with one of these open belongs to the running system.
+func systemPoint(p string) bool {
+	if p == "/" || p == "[SWAP]" {
+		return true
+	}
+	for _, s := range []string{"/boot", "/efi", "/usr", "/var", "/home", "/etc", "/opt", "/nix", "/gnu", "/srv", "/root",
+		"/run/live", "/lib/live", "/usr/lib/live", "/cdrom", "/run/initramfs", "/run/archiso", "/sysroot", "/flash", "/storage"} {
+		if p == s || strings.HasPrefix(p, s+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+func under(p, dir string) bool {
+	return dir == "/" || p == dir || strings.HasPrefix(p, strings.TrimSuffix(dir, "/")+"/")
+}
+
+func listDrives(home string) ([]Drive, error) {
+	cols := "NAME,PATH,TYPE,SIZE,TRAN,RM,RO,MODEL,SERIAL,LABEL,FSUSED,MOUNTPOINT,MAJ:MIN"
+	b, err := exec.Command("lsblk", "-J", "-b", "-o", cols).Output()
+	if err != nil {
+		return nil, err
+	}
+	var l struct{ Blockdevices []blk }
+	if err := json.Unmarshal(b, &l); err != nil {
+		return nil, err
+	}
+	ms, err := mounts()
+	if err != nil {
+		return nil, err
+	}
+	homeMount := mount{} // the drive this program itself is on
+	if h, err := filepath.EvalSymlinks(home); err == nil && home != "" {
+		for _, m := range ms {
+			if under(h, m.point) && len(m.point) >= len(homeMount.point) {
+				homeMount = m
+			}
+		}
+	}
+	swaps, _ := os.ReadFile("/proc/swaps")
+	drives := []Drive{}
+	for _, d := range l.Blockdevices {
+		name := string(d.Name)
+		kind := ""
+		switch {
+		case allowTest(name):
+			kind = "usb"
+		case d.Type != "disk":
+		case strings.HasPrefix(name, "mmcblk"):
+			t, _ := os.ReadFile("/sys/block/" + name + "/device/type")
+			if strings.TrimSpace(string(t)) == "SD" { // not the built-in eMMC
+				kind = "sd"
+			}
+		case d.Tran == "usb" && d.Rm.yes():
+			kind = "usb"
+		case d.Tran == "usb":
+			kind = "ext"
+		}
+		if kind == "" || d.Ro.yes() || d.Size.int() <= 0 {
+			continue
+		}
+		r := Drive{Path: string(d.Path), Kind: kind, Size: d.Size.int(), Name: strings.TrimSpace(strings.ReplaceAll(string(d.Model), "_", " "))}
+		if r.Name == "" {
+			r.Name = name
+		}
+		r.ID = driveID(r.Path, r.Size, string(d.Model), string(d.Serial))
+		system := false
+		var walk func(n blk, top bool)
+		walk = func(n blk, top bool) {
+			if !top {
+				r.children = append(r.children, string(n.Path))
+			}
+			if n.Label != "" && r.Label == "" {
+				r.Label = string(n.Label)
+			}
+			r.Used += n.Fsused.int()
+			if systemPoint(string(n.Mountpoint)) {
+				system = true
+			}
+			for _, sw := range strings.Split(string(swaps), "\n") {
+				if f := strings.Fields(sw); len(f) > 0 && f[0] == string(n.Path) {
+					system = true
+				}
+			}
+			same := func(m mount) bool {
+				return m.dev != "" && (m.dev == string(n.MajMin) || m.source == string(n.Path))
+			}
+			if same(homeMount) {
+				system = true
+			}
+			for _, m := range ms {
+				if same(m) {
+					if systemPoint(m.point) {
+						system = true
+					}
+					r.mounts = append(r.mounts, m.point)
+				}
+			}
+			for _, c := range n.Children {
+				walk(c, false)
+			}
+		}
+		walk(d, true)
+		if !system {
+			drives = append(drives, r)
+		}
+	}
+	return drives, nil
+}
+
+func openDrive(d Drive) (*os.File, error) {
+	for i := len(d.mounts) - 1; i >= 0; i-- { // last opened first
+		if o, err := exec.Command("umount", d.mounts[i]).CombinedOutput(); err != nil {
+			return nil, fail("busy", strings.TrimSpace(string(o)))
+		}
+	}
+	// O_EXCL on a drive: the kernel says no while any part of it is in use
+	f, err := os.OpenFile(d.Path, os.O_RDWR|syscall.O_EXCL, 0)
+	if err != nil {
+		return nil, fail("busy", err)
+	}
+	size, err := f.Seek(0, io.SeekEnd)
+	if err != nil || size != d.Size {
+		f.Close()
+		return nil, fail("gone", "size")
+	}
+	return f, nil
+}
+
+func ioctl(f *os.File, req uintptr) { _, _, _ = syscall.Syscall(syscall.SYS_IOCTL, f.Fd(), req, 0) }
+
+func reread(f *os.File) { ioctl(f, 0x125F) } // BLKRRPART: look at the partition table again
+
+func writeDrive(d Drive, in io.Reader, check bool) error {
+	f, err := openDrive(d)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	err = writeImage(f, d.Size, in, check, func() {
+		ioctl(f, 0x1261) // BLKFLSBUF: forget what is in memory, so the check really reads the drive
+	})
+	if err == nil {
+		reread(f)
+	}
+	return err
+}
+
+func tool(names ...string) string {
+	for _, n := range names {
+		for _, dir := range []string{"/usr/sbin", "/sbin", "/usr/bin", "/bin", "/usr/local/sbin"} {
+			if st, err := os.Stat(dir + "/" + n); err == nil && st.Mode()&0o111 != 0 {
+				return dir + "/" + n
+			}
+		}
+	}
+	return ""
+}
+
+func wipeDrive(d Drive, format, label string, uid int) error {
+	if d.Size >= 2<<40 {
+		return fail("large", "")
+	}
+	var mk string
+	var ptype byte
+	switch format {
+	case "exfat":
+		mk, ptype = tool("mkfs.exfat"), 0x07
+	case "fat32":
+		mk, ptype = tool("mkfs.vfat", "mkfs.fat"), 0x0c
+	case "ext4":
+		mk, ptype = tool("mkfs.ext4"), 0x83
+	default:
+		return fail("usage", format)
+	}
+	if mk == "" { // look before anything is erased
+		return fail("tool", map[string]string{"exfat": "exfatprogs", "fat32": "dosfstools", "ext4": "e2fsprogs"}[format])
+	}
+	f, err := openDrive(d)
+	if err != nil {
+		return err
+	}
+	emit(msg{Phase: "wipe", N: 20, Total: 100})
+	zero := make([]byte, 4<<20)
+	if d.Size < 3*int64(len(zero)) {
+		f.Close()
+		return fail("small", d.Size)
+	}
+	for _, off := range []int64{0, (d.Size - int64(len(zero))) &^ 4095} {
+		if _, err := f.WriteAt(zero, off); err != nil {
+			f.Close()
+			return fail("write", err)
+		}
+	}
+	// one partition over the whole drive, starting at 1 MB
+	mbr := make([]byte, 512)
+	const start = 2048
+	p := mbr[446:462]
+	copy(p[1:4], []byte{0xfe, 0xff, 0xff})
+	p[4] = ptype
+	copy(p[5:8], []byte{0xfe, 0xff, 0xff})
+	binary.LittleEndian.PutUint32(p[8:], start)
+	binary.LittleEndian.PutUint32(p[12:], uint32(d.Size/512-start))
+	binary.LittleEndian.PutUint32(mbr[440:], uint32(time.Now().UnixNano()))
+	mbr[510], mbr[511] = 0x55, 0xaa
+	if _, err = f.WriteAt(mbr, 0); err == nil {
+		err = f.Sync()
+	}
+	if err != nil {
+		f.Close()
+		return fail("write", err)
+	}
+	reread(f)
+	f.Close()
+	part := d.Path + "1"
+	if c := d.Path[len(d.Path)-1]; c >= '0' && c <= '9' {
+		part = d.Path + "p1"
+	}
+	emit(msg{Phase: "wipe", N: 50, Total: 100})
+	if u := tool("udevadm"); u != "" {
+		_ = exec.Command(u, "settle", "--timeout=5").Run()
+	}
+	for i := 0; ; i++ {
+		if _, err := os.Stat(part); err == nil {
+			break
+		}
+		if x := tool("partx"); i == 15 && x != "" { // the kernel did not look by itself
+			_ = exec.Command(x, "-u", d.Path).Run()
+		}
+		if i == 50 {
+			return fail("replug", part)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	// a desktop can open the new partition by itself: close it again
+	if ms, err := mounts(); err == nil {
+		for _, m := range ms {
+			if m.source == part {
+				_ = exec.Command("umount", m.point).Run()
+			}
+		}
+	}
+	var tries [][]string
+	switch format {
+	case "exfat":
+		tries = [][]string{{"-L", label, part}, {"-n", label, part}} // exfatprogs, exfat-utils
+	case "fat32":
+		tries = [][]string{{"-F", "32", "-n", label, part}}
+	case "ext4":
+		tries = [][]string{{"-q", "-F", "-L", label, "-E", fmt.Sprintf("root_owner=%d:%d", uid, uid), part}}
+	}
+	var last error
+	for _, a := range tries {
+		o, err := exec.Command(mk, a...).CombinedOutput()
+		if err == nil {
+			syscall.Sync()
+			return nil
+		}
+		last = fail("format", strings.TrimSpace(string(o)))
+	}
+	return last
+}
+
+func ejectDrive(d Drive) {
+	syscall.Sync()
+	if d.Kind != "sd" { // a built-in card reader must stay on
+		_ = exec.Command("udisksctl", "power-off", "-b", d.Path).Run()
+	}
+}

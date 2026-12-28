@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.1.0
+
+First test version. Not yet tried on a real stick or on a real Windows pc.
+
+- ISO to USB stick, IMG (also `.img.xz` and `.img.gz`) to SD card, and wiping a stick
+- Library with Glyph OS, Glyph handheld and Debian (64-bit and 32-bit pc, 64-bit and 32-bit ARM); add your own GitHub project or link
+- Downloads are checked with sha256 and kept in the folders `ISO` and `IMG`, where you can also put your own files
+- Reads everything back after writing
+- Never offers the drive your system is on, or the stick the program is on
+- One `.sh` for Linux and one `.exe` for Windows, nothing to install
+- English and Dutch

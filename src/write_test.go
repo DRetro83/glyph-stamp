@@ -1,0 +1,44 @@
+package main
+
+import (
+	"bytes"
+	"crypto/rand"
+	"io"
+	"testing"
+)
+
+// ram is a drive in memory; past "real" it forgets what it gets, like a fake 1 TB stick.
+type ram struct {
+	b    []byte
+	real int64
+}
+
+func (r *ram) WriteAt(p []byte, o int64) (int, error) {
+	if o < r.real {
+		copy(r.b[o:], p)
+	}
+	return len(p), nil
+}
+func (r *ram) ReadAt(p []byte, o int64) (int, error) { return copy(p, r.b[o:]), nil }
+func (r *ram) Sync() error                           { return nil }
+
+func TestWrite(t *testing.T) {
+	out.SetEscapeHTML(false)
+	for _, n := range []int{1, 512, 5000, chunk - 1, chunk, chunk + 1, 3*chunk + 777} {
+		img := make([]byte, n)
+		_, _ = rand.Read(img)
+		d := &ram{make([]byte, 20<<20), 20 << 20}
+		if err := writeImage(d, 20<<20, bytes.NewReader(img), true, func() {}); err != nil || !bytes.Equal(d.b[:n], img) {
+			t.Fatal(n, err)
+		}
+		if n > 2*chunk {
+			f := &ram{make([]byte, 20<<20), chunk}
+			if err := writeImage(f, 20<<20, bytes.NewReader(img), true, func() {}); code(err).Code != "differs" {
+				t.Fatal("fake stick not found", err)
+			}
+		}
+	}
+	if err := writeImage(&ram{make([]byte, 2<<20), 2 << 20}, 2<<20, io.LimitReader(rand.Reader, 3<<20), true, func() {}); code(err).Code != "small" {
+		t.Fatal(err)
+	}
+}

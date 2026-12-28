@@ -1,0 +1,2 @@
+*.sh text eol=lf
+LEESMIJ.txt text eol=crlf
