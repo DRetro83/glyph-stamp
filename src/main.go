@@ -27,7 +27,7 @@ import (
 	"github.com/ulikunitz/xz"
 )
 
-var version = "0.4.4"
+var version = "0.4.5"
 
 //go:embed ui.html
 var page string

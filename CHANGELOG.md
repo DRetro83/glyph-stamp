@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5
+
+- The scrollbar matches Glyph, in every colour
+
 ## 0.4.4
 
 - GLYPH is back above STAMP on the start screen
