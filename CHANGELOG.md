@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- Partitions explained in three steps: pick your stick, see what is on it now, choose what to do
+- Says what is on a stick, such as an ISO or one exFAT piece, instead of "empty or unknown"
+- No second title bar in the window of its own; the folder and download buttons only show where you need them
+
 ## 0.4.0
 
 - Opens in a window of its own, without tabs and address bar, when Chromium, Chrome, Edge, Brave or Vivaldi is there. Otherwise (for example with only Firefox) in your browser, as before. `--browser` always uses a tab

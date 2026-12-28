@@ -99,6 +99,8 @@ func tableOf(dev, said string) string {
 	switch {
 	case string(b[512:520]) == "EFI PART" || string(b[4096:4104]) == "EFI PART":
 		return "gpt"
+	case string(b[3:11]) == "EXFAT   " || string(b[3:11]) == "NTFS    " || string(b[54:57]) == "FAT" || string(b[82:87]) == "FAT32":
+		return "" // one file system over the whole drive ends its first sector the same way
 	case b[510] == 0x55 && b[511] == 0xaa:
 		return "dos"
 	}
@@ -202,6 +204,7 @@ func listDrives(home string) ([]Drive, error) {
 		}
 		walk(d, true)
 		r.Table, r.Whole, r.Parts = tableOf(string(d.Path), string(d.Pttype)), d.Fstype != "", []Part{}
+		r.FS = string(d.Fstype)
 		for _, c := range d.Children {
 			if c.Type != "part" {
 				continue

@@ -17,6 +17,7 @@ type Drive struct {
 	Used     int64  `json:"used"`
 	Table    string `json:"table"` // gpt, dos, or "" when there is none
 	Whole    bool   `json:"whole"` // one file system over the whole drive, such as a stick with an ISO on it
+	FS       string `json:"fs"`    // which file system that is
 	Parts    []Part `json:"parts"`
 	Gaps     []gap  `json:"gaps"`
 	mounts   []string
