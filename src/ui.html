@@ -48,14 +48,19 @@ details{margin-top:22px;border:1px solid var(--hi);padding:0 12px}details[open]{
 .status{border-top:1px solid var(--hi);background:var(--panel);padding:8px 12px;font-size:13px;color:var(--dim)}
 :root.own main{max-width:none;padding:0;min-height:100vh;display:flex;flex-direction:column;background:var(--view)}:root.own .window{border:0;box-shadow:none;flex:1;display:flex;flex-direction:column}:root.own #body{flex:1;width:100%;max-width:900px;margin:0 auto}:root.own .foot{margin:0;padding:12px;background:var(--panel);border-top:1px solid var(--hi)}
 /* start screen */
-#splash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;cursor:pointer;background:repeating-linear-gradient(var(--view) 0 3px,var(--panel) 3px 4px);transition:opacity .3s}
+#splash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;cursor:pointer;background:radial-gradient(ellipse at center,#2b2621 0%,#24201c 60%,#1a1714 100%);color:#d8c8a8;transition:opacity .3s}
+#splash::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);pointer-events:none}
 #splash.out{opacity:0;pointer-events:none}
-#splash svg{width:min(100%,460px);height:auto;animation:stamp .5s cubic-bezier(.3,0,.6,1) both}
-@keyframes stamp{0%{transform:scale(1.9) rotate(-5deg);opacity:0}60%{transform:scale(.95);opacity:1}80%{transform:scale(1.02)}100%{transform:none}}
-#splash .in{width:min(100%,560px)}#splash .ver{margin:22px 0 26px;text-align:center;font-size:13px;color:var(--dim);overflow-wrap:anywhere}
-#splash .rows{min-height:8.4em}#splash .rows div{display:flex;gap:14px;font-size:14px}#splash .rows span:last-child{margin-left:auto;text-align:right;color:var(--dim)}
-#splash .rows span:not(:last-child){flex:none}#splash .ok{color:var(--amber);white-space:pre}#splash .no,#splash .no~span:last-child{color:var(--rosehi)!important;white-space:pre-line}
-#splash .load{height:8px;background:var(--hov);margin:22px 0 10px}#splash .load i{display:block;height:100%;width:0;background:var(--amber);transition:width .2s}
+#splash svg{width:min(100%,560px);height:auto;filter:drop-shadow(0 0 14px rgba(224,176,48,.18));animation:stamp .45s cubic-bezier(.3,0,.6,1) both}
+@keyframes stamp{0%{transform:scale(1.5);opacity:0}65%{transform:scale(.97);opacity:1}100%{transform:none}}
+#splash .in{width:min(100%,560px)}#splash .ver{margin:30px 0 36px;text-align:center;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#998b73;overflow-wrap:anywhere}
+#splash .rows{min-height:7.5em;font-size:14px;line-height:1.3}#splash .rows div{display:flex;gap:1.2em;animation:rowin .25s both}@keyframes rowin{0%{opacity:0;transform:translateY(3px)}}
+#splash .rows span:nth-child(1){flex:none;width:4.6em;white-space:pre;color:#e0b030}#splash .rows span:nth-child(2){flex:none}#splash .rows span:nth-child(3){flex:1;text-align:right;color:#998b73;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#splash .rows .no,#splash .rows .no~span:nth-child(3){color:#e08a30}
+#splash .load{height:8px;background:#3a332b;margin:40px 0 14px}#splash .load i{display:block;height:100%;width:0;background:#e0b030;box-shadow:0 0 8px rgba(224,176,48,.5);transition:width .3s}
+#splash .line{color:#998b73;font-size:12px;letter-spacing:1px}
+#splash .cur{animation:cur 1s steps(1) infinite}@keyframes cur{50%{opacity:0}}
+@media(max-width:480px){#splash .rows{font-size:13px}#splash .rows div{gap:.8em}#splash .ver{letter-spacing:1.5px}}
 </style>
 <div id="splash" role="status" aria-label="Glyph Stamp"><svg id="logo" aria-hidden="true" shape-rendering="crispEdges"></svg><div class="in"><p class="ver" id="sv"></p><div class="rows" id="sr"></div><div class="load"><i id="sb"></i></div><div class="line dim small"><span id="ss"></span><span id="sk"></span></div></div></div>
 <main>
@@ -244,12 +249,12 @@ if(ck('m'))document.documentElement.dataset.m=ck('m');
  const key=e=>{if(['Shift','Control','Alt','Meta'].includes(e.key))return;e.preventDefault();e.stopPropagation();close()};
  if(seen||ck('s')==='off'){gone=true;el.remove()}
  else{try{sessionStorage.setItem('uws','1')}catch{}
-  const px=[];['GLYPH','STAMP'].forEach((w,l)=>[...w].forEach((c,n)=>LET[c].split(' ').forEach((row,y)=>[...row].forEach((v,x)=>v==='1'&&px.push([(n*8+x)*10,(l*9.6+y)*10])))));
+  const px=[];['STAMP'].forEach((w,l)=>[...w].forEach((c,n)=>LET[c].split(' ').forEach((row,y)=>[...row].forEach((v,x)=>v==='1'&&px.push([(n*8+x)*10,(l*9.6+y)*10])))));
   const R=(d,g)=>px.map(([x,y])=>`<rect x="${x+d-g}" y="${y+d-g}" width="${10+2*g}" height="${10+2*g}"/>`).join('');
-  $('logo').setAttribute('viewBox','-6 -6 408 194');
-  $('logo').innerHTML=`<defs><linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="176"><stop offset="0" stop-color="#ffd98c"/><stop offset=".5" stop-color="#ffb340"/><stop offset="1" stop-color="#c47a10"/></linearGradient></defs><g fill="#120e09">${R(6,2)}</g><g fill="#6b4a14">${R(6,0)}</g><g fill="#120e09">${R(0,2)}</g><g fill="url(#lg)">${R(0,0)}</g>`;
+  $('logo').setAttribute('viewBox','-6 -6 408 98');
+  $('logo').innerHTML=`<defs><linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="80"><stop offset="0" stop-color="#f6d468"/><stop offset=".5" stop-color="#e0b030"/><stop offset="1" stop-color="#b8841a"/></linearGradient></defs><g fill="#120e09">${R(6,2)}</g><g fill="#6b4a14">${R(6,0)}</g><g fill="#120e09">${R(0,2)}</g><g fill="url(#lg)">${R(0,0)}</g>`;
   addEventListener('keydown',key,true);el.addEventListener('click',close);
-  $('ss').textContent=T('nakijken…','checking…');$('sk').textContent=T('Druk op een toets om over te slaan','Press any key to skip');
+  $('ss').innerHTML=T('nakijken','checking')+'<span class="cur">_</span>';$('sk').textContent=T('Druk op een toets om over te slaan','Press any key to skip');
   const n=(c,a,b)=>c+' '+(c===1?a:b);
   const CHECK=[
    [()=>T('Map','Folder'),()=>D.free>=0?[D.free>5e9,gb(D.free)+T(' vrij',' free')]:[true,T('gevonden','found')]],
@@ -258,7 +263,7 @@ if(ck('m'))document.documentElement.dataset.m=ck('m');
    [()=>T('Toestemming','Permission'),()=>D.canAsk?[true,D.os==='linux'?T('met je wachtwoord','with your password'):T('beheerder','administrator')]:[false,T('pkexec ontbreekt','pkexec is missing')]],
    [()=>T('Sticks en kaarten','Sticks and cards'),()=>{if(D.driveError)return [false,T('kon niet kijken','could not look')];const c=drvs().length;return [true,c?n(c,T('gevonden','found'),T('gevonden','found')):T('nog geen ingestoken','none plugged in yet')]}]];
   (async()=>{for(let i=0;i<60&&!D&&!gone;i++)await wait(100);if(!D)return close();
-   $('sv').textContent=T('versie ','version ')+D.version+' · '+D.home;await wait(450);
+   $('sv').textContent='Glyph Stamp '+D.version+' · '+D.home;await wait(450);
    for(let i=0;i<CHECK.length&&!gone;i++){const [ok,t]=await CHECK[i][1](),d=document.createElement('div');
     d.innerHTML=`<span class="${ok?'ok':'no'}">${ok?'[ OK ]':'[ !! ]'}</span><span></span><span></span>`;d.children[1].textContent=CHECK[i][0]();d.children[2].textContent=t;
     if(gone)return;$('sr').append(d);$('sb').style.width=(i+1)/CHECK.length*100+'%';await wait(260)}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- The start screen now looks like the one of DBash
+
 ## 0.4.2
 
 - Shows clearly when something is on a stick: how much, a bar of used and free, and the names of the files and folders, also on the "Are you sure?" page
