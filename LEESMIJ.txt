@@ -8,7 +8,8 @@ STARTEN
   Windows  Dubbelklik Glyph-Stamp.exe (64-bit Windows 10 of 11) en zeg Ja.
            Windows kan waarschuwen, want het programma is niet ondertekend:
            Meer informatie > Toch uitvoeren.
-Het venster opent in je browser. Alles blijft op je eigen pc.
+Hij opent in een eigen venster als je Chromium, Chrome, Edge, Brave of Vivaldi hebt,
+en anders in je browser. Alles blijft op je eigen pc.
 
 DE MAPPEN
   ISO          hier komen de downloads, en hier kan je zelf .iso-bestanden zetten

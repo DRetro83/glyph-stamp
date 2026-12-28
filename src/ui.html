@@ -41,6 +41,7 @@ input:not([type=file]){font:16px 'IBM Plex Mono',monospace;width:100%;min-height
 .steps{list-style:none;padding:0;margin:20px 0 0;border:1px solid var(--hi);background:var(--panel)}.steps li{padding:9px 12px;display:flex;justify-content:space-between;gap:10px;color:var(--dim)}.steps li+li{border-top:1px solid var(--hov)}.steps .now{color:var(--amber);font-weight:700}.steps .ok{color:var(--text)}
 .pbar{display:flex;gap:3px;height:50px;margin-bottom:10px}.pbar i{display:flex;flex-direction:column;justify-content:center;background:var(--tan);color:#0c0b0a;font-style:normal;text-align:center;overflow:hidden;white-space:nowrap;line-height:1.25;font-size:13px}.pbar b,.pbar small{overflow:hidden;text-overflow:ellipsis;padding:0 4px;font-size:13px}.pbar .gap{color:var(--dim)}.pbar .gap{background:repeating-linear-gradient(45deg,var(--hov) 0 5px,var(--panel) 5px 10px)}.pbar .on{outline:2px solid var(--amber);outline-offset:-2px;background-color:var(--amber)}.pbar .gap.on{background-color:transparent}
 .status{border-top:1px solid var(--hi);background:var(--panel);padding:8px 12px;font-size:13px;color:var(--dim)}
+:root.own main{max-width:none;padding:0;min-height:100vh;display:flex;flex-direction:column;background:var(--view)}:root.own .window{border:0;box-shadow:none;flex:1;display:flex;flex-direction:column}:root.own #body{flex:1;width:100%;max-width:900px;margin:0 auto}:root.own .foot{margin:0;padding:12px;background:var(--panel);border-top:1px solid var(--hi)}
 /* start screen */
 #splash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;cursor:pointer;background:repeating-linear-gradient(var(--view) 0 3px,var(--panel) 3px 4px);transition:opacity .3s}
 #splash.out{opacity:0;pointer-events:none}
@@ -181,7 +182,7 @@ function draw(force){if(!D)return;
  const need=D.items.reduce((a,i)=>a+(i.found&&!i.found.have?i.found.size:0),0),miss=D.items.filter(i=>!i.found?.have).length;
  const ft=`${T('Je map: ','Your folder: ')}${esc(D.home)}${D.free>=0?' · '+gb(D.free)+T(' vrij',' free'):''}<br>${j?'':miss?`<button id="getall" style="margin:10px 8px 0 0">${T('Alles downloaden','Download everything')}${need?' ('+gb(need)+')':''}</button>`:''}${j?'':`<button id="look" style="margin-top:10px" ${D.looking?'disabled':''}>${D.looking?T('Zoekt nieuwe versies…','Looking for new versions…'):T('Zoek nieuwe versies','Look for new versions')}</button> <button id="spl" style="margin-top:10px" aria-pressed="${ck('s')!=='off'}">${T('Opstartscherm: ','Start screen: ')}${ck('s')==='off'?T('uit','off'):T('aan','on')}</button>`}`;if(draw.ft!==ft){draw.ft=ft;$('foot').innerHTML=ft}}
 async function api(n,q){try{const r=await(await fetch('api/'+n,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q||{})})).json();await load();return r.code||''}catch{return 'other'}}
-async function load(){try{D=await(await fetch('api/state')).json();lost=0;draw()}catch{if(++lost===3&&!load.bye){$('body').innerHTML=`<h2>${T('Glyph Stamp is gesloten','Glyph Stamp is closed')}</h2><p class="dim">${T('Start het programma opnieuw. Dit tabblad mag dicht.','Start the program again. You can close this tab.')}</p>`;$('foot').textContent='';draw.sig=''}}}
+async function load(){try{D=await(await fetch('api/state')).json();lost=0;draw()}catch{if(++lost===3&&!load.bye){$('body').innerHTML=`<h2>${T('Glyph Stamp is gesloten','Glyph Stamp is closed')}</h2><p class="dim">${T('Start het programma opnieuw. Dit venster mag dicht.','Start the program again. You can close this window.')}</p>`;$('foot').textContent='';draw.sig=''}}}
 const say=c=>{const m=$('am'),e=err(c);if(c&&m)m.textContent=e[0]+(e[1]?' '+e[1]:'')};
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!D)return;const q=b.dataset,i=b.id;
  if(q.s){S.src=q.s;if(drv()&&small(drv()))S.drv=''}else if(q.d){S.drv=q.d;S.pick=''}else if(q.p){S.pick=q.p;S.psize=0}else if(q.pf)S.pfs=q.pf;else if(q.tb)S.table=q.tb;
@@ -199,7 +200,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(i==='lang'){nl=!nl;put('l',nl?'nl':'en');return draw(true)}
  else if(i==='spl'){put('s',ck('s')==='off'?'on':'off');return draw(true)}
  else if(i==='mode'){const M=['dark','oled','light'],m=M[(M.indexOf(document.documentElement.dataset.m||'dark')+1)%3];document.documentElement.dataset.m=m;put('m',m);return}
- else if(i==='quit'){const c=await api('quit');if(!c){load.bye=1;D=null;$('body').innerHTML=`<h2>${T('Tot ziens','Goodbye')}</h2><p class="dim">${T('Glyph Stamp is gesloten. Dit tabblad mag dicht.','Glyph Stamp is closed. You can close this tab.')}</p>`;$('foot').textContent='';$('status').textContent=''}return}
+ else if(i==='quit'){const c=await api('quit');if(!c){load.bye=1;D=null;$('body').innerHTML=`<h2>${T('Tot ziens','Goodbye')}</h2><p class="dim">${T('Glyph Stamp is gesloten. Dit venster mag dicht.','Glyph Stamp is closed. You can close this window.')}</p>`;$('foot').textContent='';$('status').textContent=''}window.close();return}
  else return;
  draw()});
 document.addEventListener('input',e=>{if(e.target.id==='psize')S.psize=e.target.value||'0';if(e.target.id==='plab')S.plab=e.target.value;if($('pv')&&bit())$('pv').innerHTML=pbar(after(bit().gap?'add':'format'),drv(),'',T('Voorbeeld','Preview'))});
@@ -232,6 +233,9 @@ if(ck('m'))document.documentElement.dataset.m=ck('m');
     d.innerHTML=`<span class="${ok?'ok':'no'}">${ok?'[ OK ]':'[ !! ]'}</span><span></span><span></span>`;d.children[1].textContent=CHECK[i][0]();d.children[2].textContent=t;
     if(gone)return;$('sr').append(d);$('sb').style.width=(i+1)/CHECK.length*100+'%';await wait(260)}
    if(!gone){$('ss').textContent=T('klaar','ready');await wait(900);close()}})()}}
+if(location.hash==='#window')document.documentElement.classList.add('own');
+addEventListener('pagehide',()=>{if(!load.bye)navigator.sendBeacon('api/bye','{}')});
+addEventListener('beforeunload',e=>{if(D?.job&&!D.job.end)e.preventDefault()}); // still writing: ask first
 (async function loop(){if(!load.bye)await load();setTimeout(loop,1000)})();
 }
 </script></body></html>

@@ -73,3 +73,24 @@ func openURL(u string) {
 	start(exec.Command(filepath.Join(os.Getenv("SystemRoot"), "explorer.exe"), u))
 }
 func openFolder(p string) { openURL(p) }
+
+// windowCommand: Edge is on every Windows 10 and 11. Explorer starts it as the normal user, but
+// can't pass options along; a shortcut can.
+func windowCommand(u string) *exec.Cmd {
+	for _, root := range []string{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"} {
+		for _, p := range []string{`Microsoft\Edge\Application\msedge.exe`, `Google\Chrome\Application\chrome.exe`, `BraveSoftware\Brave-Browser\Application\brave.exe`} {
+			exe := filepath.Join(os.Getenv(root), p)
+			if _, err := os.Stat(exe); os.Getenv(root) == "" || err != nil {
+				continue
+			}
+			lnk := filepath.Join(os.TempDir(), "Glyph Stamp.lnk")
+			q := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+			ps := "$l=(New-Object -ComObject WScript.Shell).CreateShortcut(" + q(lnk) + ");$l.TargetPath=" + q(exe) + ";$l.Arguments=" + q("--app="+u+" --window-size=920,900") + ";$l.Save()"
+			if hidden(sys32(`WindowsPowerShell\v1.0\powershell.exe`), "-NoProfile", "-NonInteractive", "-Command", ps).Run() != nil {
+				return nil
+			}
+			return exec.Command(filepath.Join(os.Getenv("SystemRoot"), "explorer.exe"), lnk)
+		}
+	}
+	return nil
+}

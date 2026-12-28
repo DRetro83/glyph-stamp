@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -53,20 +55,57 @@ func freeSpace(p string) int64 {
 	return int64(s.Bavail) * int64(s.Bsize)
 }
 
-// open starts a program as the person at the screen, also when this was started with sudo.
-func open(what string) {
-	c := exec.Command("xdg-open", what)
-	if u := os.Getenv("SUDO_USER"); u != "" && os.Geteuid() == 0 {
-		a := []string{"-u", u, "env"}
-		for _, k := range []string{"DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"} {
-			if v := os.Getenv(k); v != "" {
-				a = append(a, k+"="+v)
+// asUser makes a command for the person at the screen, also when this was started with sudo.
+func asUser(name string, args ...string) *exec.Cmd {
+	u := os.Getenv("SUDO_USER")
+	if u == "" || os.Geteuid() != 0 {
+		return exec.Command(name, args...)
+	}
+	a := []string{"-u", u, "env"}
+	for _, k := range []string{"DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"} {
+		if v := os.Getenv(k); v != "" {
+			a = append(a, k+"="+v)
+		}
+	}
+	r := "/run/user/" + os.Getenv("SUDO_UID")
+	a = append(a, "XDG_RUNTIME_DIR="+r, "DBUS_SESSION_BUS_ADDRESS=unix:path="+r+"/bus", name)
+	return exec.Command("sudo", append(a, args...)...)
+}
+
+func open(what string) { start(asUser("xdg-open", what)) }
+
+// windowCommand: a window of its own, without tabs and address bar. Browsers of the Chromium
+// family can do that; nil when there is none (Firefox can't).
+func windowCommand(u string) *exec.Cmd {
+	args := []string{"--app=" + u, "--class=glyph-stamp", "--window-size=920,900", "--no-first-run", "--no-default-browser-check"}
+	home, _ := os.UserHomeDir()
+	for _, n := range []string{"chromium", "chromium-browser", "google-chrome-stable", "google-chrome", "brave-browser", "brave", "microsoft-edge-stable", "microsoft-edge", "vivaldi-stable", "vivaldi"} {
+		p, err := exec.LookPath(n)
+		if err != nil {
+			continue
+		}
+		// a small profile of its own, so your tabs and add-ons stay out of it. A snap can't
+		// write there, and with sudo it would belong to the wrong person.
+		real, _ := filepath.EvalSymlinks(p)
+		snap := strings.HasPrefix(p, "/snap/") || strings.HasSuffix(real, "/snap")
+		if b, err := os.ReadFile(p); err == nil && len(b) < 1<<16 && strings.Contains(string(b), "/snap/bin/") {
+			snap = true
+		}
+		if c, err := os.UserCacheDir(); err == nil && !snap && os.Geteuid() != 0 {
+			args = append(args, "--user-data-dir="+filepath.Join(c, "glyph-stamp", "window"))
+		}
+		return asUser(p, args...)
+	}
+	if f, err := exec.LookPath("flatpak"); err == nil {
+		for _, id := range []string{"org.chromium.Chromium", "com.google.Chrome", "com.brave.Browser", "com.microsoft.Edge", "io.github.ungoogled_software.ungoogled_chromium"} {
+			for _, d := range []string{"/var/lib/flatpak/app/", home + "/.local/share/flatpak/app/"} {
+				if _, err := os.Stat(d + id); err == nil {
+					return asUser(f, append([]string{"run", id}, args...)...)
+				}
 			}
 		}
-		r := "/run/user/" + os.Getenv("SUDO_UID")
-		c = exec.Command("sudo", append(a, "XDG_RUNTIME_DIR="+r, "DBUS_SESSION_BUS_ADDRESS=unix:path="+r+"/bus", "xdg-open", what)...)
 	}
-	start(c)
+	return nil
 }
 
 func openURL(u string)    { open(u) }

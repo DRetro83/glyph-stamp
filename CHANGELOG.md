@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- Opens in a window of its own, without tabs and address bar, when Chromium, Chrome, Edge, Brave or Vivaldi is there. Otherwise (for example with only Firefox) in your browser, as before. `--browser` always uses a tab
+- Closing the window now really stops the program; it first finishes a stick it is writing
+
 ## 0.3.0
 
 - Partitions (Linux): see what is on a stick, SD card or external disk, make, format and delete partitions, and make a new GPT or MBR layout, with a preview of now and after. exFAT, FAT32, NTFS, ext4 and Btrfs. The same drives are left out as before: never your system's drive

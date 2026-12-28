@@ -27,7 +27,7 @@ import (
 	"github.com/ulikunitz/xz"
 )
 
-var version = "0.3.0"
+var version = "0.4.0"
 
 //go:embed ui.html
 var page string
@@ -64,6 +64,8 @@ type App struct {
 	looking bool
 	job     *Job
 	seen    time.Time
+	opened  bool      // a page has asked for something
+	bye     time.Time // the window said it was closing
 	quit    chan struct{}
 }
 
@@ -440,7 +442,7 @@ func (a *App) handler(root, host string) http.Handler {
 		items := allItems(a.home)
 		a.Lock()
 		defer a.Unlock()
-		a.seen = time.Now()
+		a.seen, a.opened = time.Now(), true
 		type row struct {
 			Item
 			Found *Found `json:"found"`
@@ -620,6 +622,12 @@ func (a *App) handler(root, host string) http.Handler {
 		openFolder(dirOf(a.home, tab))
 		return nil
 	})
+	post("bye", func(map[string]any) error { // closed, or only reloaded: the main loop finds out
+		a.Lock()
+		defer a.Unlock()
+		a.bye = time.Now()
+		return nil
+	})
 	post("quit", func(map[string]any) error {
 		a.Lock()
 		defer a.Unlock()
@@ -677,13 +685,15 @@ func main() {
 	if len(args) > 1 && args[0] == "helper" {
 		os.Exit(helper(args[1:]))
 	}
-	home, browser := "", true
+	home, browser, tab := "", true, false
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--home":
 			if i++; i < len(args) {
 				home = args[i]
 			}
+		case "--browser": // a normal tab instead of a window of its own
+			tab = true
 		case "--no-browser":
 			browser = false
 		case "--version":
@@ -727,21 +737,68 @@ func main() {
 	fmt.Println("Glyph Stamp", version, "·", a.home)
 	fmt.Println("If no window opens, go to:", u)
 	if browser {
-		openURL(u)
+		a.show(u, tab)
 	}
 	for {
 		select {
 		case <-a.quit:
 			return
-		case <-time.After(10 * time.Second):
+		case <-time.After(time.Second):
 			a.Lock()
-			idle := time.Since(a.seen) > 5*time.Minute && (a.job == nil || a.job.End != "")
+			closed := !a.bye.IsZero() && time.Since(a.bye) > 5*time.Second && a.seen.Before(a.bye.Add(1500*time.Millisecond))
+			idle := (closed || time.Since(a.seen) > 5*time.Minute) && (a.job == nil || a.job.End != "") // first finish what is running
 			a.Unlock()
 			if idle { // the window was closed
 				return
 			}
 		}
 	}
+}
+
+// show opens the window, and falls back to a normal browser tab when nothing appears.
+func (a *App) show(u string, tab bool) {
+	c := windowCommand(u + "#window")
+	if tab || c == nil {
+		openURL(u)
+		return
+	}
+	ended := make(chan bool, 1)
+	if c.Start() != nil {
+		openURL(u)
+		return
+	}
+	go func() { _ = c.Wait(); ended <- true }()
+	go func() {
+		late := time.After(20 * time.Second)
+		for {
+			select {
+			case <-ended: // closed, or it handed the window to a browser that was already open
+				a.Lock()
+				if a.opened { // still open? then the page keeps asking, and this does nothing
+					a.bye = time.Now()
+				}
+				ok := a.opened
+				a.Unlock()
+				if ok {
+					return
+				}
+				ended = nil
+				late = time.After(5 * time.Second)
+			case <-late:
+				a.Lock()
+				ok := a.opened
+				a.Unlock()
+				if !ok {
+					openURL(u)
+					return
+				}
+				late = nil // it is there; now only wait for its end
+				if ended == nil {
+					return
+				}
+			}
+		}
+	}()
 }
 
 func start(c *exec.Cmd) {

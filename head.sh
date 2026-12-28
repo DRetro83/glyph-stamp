@@ -3,6 +3,7 @@
 # nothing to install. Keep it in one folder with ISO and IMG, on your pc or on a stick.
 #
 #   sh Glyph-Stamp.sh             start it
+#   sh Glyph-Stamp.sh --browser   in a normal browser tab instead of a window of its own
 #   sh Glyph-Stamp.sh --list      only show the sticks and cards it would offer
 #   sh Glyph-Stamp.sh --menu      add it to your start menu
 #   sh Glyph-Stamp.sh --remove    remove the menu entry and the unpacked copy
@@ -25,11 +26,12 @@ case "${1:-}" in
     for d in "${CACHE:?}"/*; do # only what this script unpacked itself
       if [ -f "$d/glyph-stamp" ]; then rm -f "$d/glyph-stamp"; rmdir "$d" 2>/dev/null || true; fi
     done
+    rm -rf "${CACHE:?}/window" # the profile of its own window
     say "Glyph Stamp: menu entry removed. Your ISO and IMG folders are still there."; exit 0 ;;
   --menu)
     case "$SELF" in *[\"\\\`\$%]*) say "Move Glyph Stamp to a folder with a simpler name first."; exit 1 ;; esac
     mkdir -p "$(dirname "$ENTRY")"
-    printf '[Desktop Entry]\nType=Application\nName=Glyph Stamp\nComment=Put an ISO on a USB stick or an IMG on an SD card\nComment[nl]=Zet een ISO op een USB-stick of een IMG op een SD-kaart\nExec=sh "%s"\nIcon=drive-removable-media-usb\nCategories=System;Utility;\n' "$SELF" > "$ENTRY"
+    printf '[Desktop Entry]\nType=Application\nName=Glyph Stamp\nComment=Put an ISO on a USB stick or an IMG on an SD card\nComment[nl]=Zet een ISO op een USB-stick of een IMG op een SD-kaart\nExec=sh "%s"\nIcon=drive-removable-media-usb\nCategories=System;Utility;\nStartupWMClass=glyph-stamp\n' "$SELF" > "$ENTRY"
     say "Glyph Stamp is in your start menu."; exit 0 ;;
 esac
 case "$(uname -m)" in

@@ -20,7 +20,7 @@ Download from [Releases](https://github.com/DRetro83/glyph-stamp/releases) and p
 | **Linux** (pc and ARM, 64-bit and 32-bit) | `sh Glyph-Stamp.sh` |
 | **Windows** 10 or 11, 64-bit | double-click `Glyph-Stamp.exe` (it is not signed, so Windows may warn) |
 
-The window opens in your browser; everything stays on your own pc. On Linux, `sh Glyph-Stamp.sh --list` only shows which sticks and cards it sees, and `--menu` adds it to your start menu.
+It opens in a window of its own if you have Chromium, Chrome, Edge, Brave or Vivaldi, and otherwise in your browser. Everything stays on your own pc. On Linux, `sh Glyph-Stamp.sh --list` only shows which sticks and cards it sees, and `--menu` adds it to your start menu.
 
 ## What it does
 
