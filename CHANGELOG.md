@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- Start screen with the Glyph Stamp logo and a few real checks (folder, downloads, library, permission, sticks). Any key or click skips it; the button at the bottom turns it off
+
 ## 0.1.0
 
 First test version. Not yet tried on a real stick or on a real Windows pc.

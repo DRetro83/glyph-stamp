@@ -5,7 +5,11 @@ Part of [Glyph](https://github.com/DRetro83/glyph), but it runs on its own. *Ned
 
 > **Test version.** It is tested on fake drives, not yet on a real stick or a real Windows pc. Use a stick without anything important on it.
 
+![The start screen](docs/start.png)
+
 ![Glyph Stamp](docs/screenshot.png)
+
+*Pictures from a test; the real downloads are much bigger.*
 
 ## Start it
 
@@ -24,6 +28,8 @@ The window opens in your browser; everything stays on your own pc. On Linux, `sh
 - **Your own:** add a GitHub project or a download link, or put files in the folders `ISO` and `IMG` next to the program.
 - **Checked:** downloads are compared with the maker's sha256, and the stick is read back after writing. If a link has no checksum, it says so.
 - **Wipe:** make a stick empty again, as exFAT, FAT32 or ext4 (ext4 on Linux only).
+
+The start screen can be turned off with the button at the bottom of the window.
 
 Windows ISOs don't work: they are not made to be simply copied to a stick. Glyph Stamp says so before anything is erased.
 

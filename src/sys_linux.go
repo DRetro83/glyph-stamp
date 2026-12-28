@@ -27,6 +27,15 @@ func helperCommand(args []string) (*exec.Cmd, error) {
 	return exec.Command(p, append([]string{self}, args...)...), nil
 }
 
+// canAsk: can it get the rights to write a drive?
+func canAsk() bool {
+	if os.Geteuid() == 0 {
+		return true
+	}
+	_, err := exec.LookPath("pkexec")
+	return err == nil
+}
+
 func userID() int {
 	for _, k := range []string{"PKEXEC_UID", "SUDO_UID"} {
 		if n, err := strconv.Atoi(os.Getenv(k)); err == nil {

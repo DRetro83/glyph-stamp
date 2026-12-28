@@ -40,7 +40,17 @@ input:not([type=file]){font:16px 'IBM Plex Mono',monospace;width:100%;min-height
 .pct{font-size:46px;font-weight:700;line-height:1.1}.line{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px}
 .steps{list-style:none;padding:0;margin:20px 0 0;border:1px solid var(--hi);background:var(--panel)}.steps li{padding:9px 12px;display:flex;justify-content:space-between;gap:10px;color:var(--dim)}.steps li+li{border-top:1px solid var(--hov)}.steps .now{color:var(--amber);font-weight:700}.steps .ok{color:var(--text)}
 .status{border-top:1px solid var(--hi);background:var(--panel);padding:8px 12px;font-size:13px;color:var(--dim)}
+/* start screen */
+#splash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;cursor:pointer;background:repeating-linear-gradient(var(--view) 0 3px,var(--panel) 3px 4px);transition:opacity .3s}
+#splash.out{opacity:0;pointer-events:none}
+#splash svg{width:min(100%,460px);height:auto;animation:stamp .5s cubic-bezier(.3,0,.6,1) both}
+@keyframes stamp{0%{transform:scale(1.9) rotate(-5deg);opacity:0}60%{transform:scale(.95);opacity:1}80%{transform:scale(1.02)}100%{transform:none}}
+#splash .in{width:min(100%,560px)}#splash .ver{margin:22px 0 26px;text-align:center;font-size:13px;color:var(--dim);overflow-wrap:anywhere}
+#splash .rows{min-height:8.4em}#splash .rows div{display:flex;gap:14px;font-size:14px}#splash .rows span:last-child{margin-left:auto;text-align:right;color:var(--dim)}
+#splash .rows span:not(:last-child){flex:none}#splash .ok{color:var(--amber);white-space:pre}#splash .no,#splash .no~span:last-child{color:var(--rosehi)!important;white-space:pre-line}
+#splash .load{height:8px;background:var(--hov);margin:22px 0 10px}#splash .load i{display:block;height:100%;width:0;background:var(--amber);transition:width .2s}
 </style>
+<div id="splash" role="status" aria-label="Glyph Stamp"><svg id="logo" aria-hidden="true" shape-rendering="crispEdges"></svg><div class="in"><p class="ver" id="sv"></p><div class="rows" id="sr"></div><div class="load"><i id="sb"></i></div><div class="line dim small"><span id="ss"></span><span id="sk"></span></div></div></div>
 <main>
 <section class="window" aria-label="Glyph Stamp">
  <div class="bar"><h1>■ GLYPH STAMP</h1><button id="mode" title="Dark, OLED, light"></button><button id="lang"></button><button id="quit" style="background:var(--rose);color:#fff">✕</button></div>
@@ -136,7 +146,7 @@ function draw(force){if(!D)return;
  $('lang').textContent=nl?'NL':'EN';$('mode').textContent=T('Kleur','Colour');$('quit').title=T('Afsluiten','Quit');document.documentElement.lang=nl?'nl':'en';
  const n=drvs().length;$('status').textContent=j&&!j.end?T('Bezig…','Busy…'):drv()?drv().name+T(' gekozen',' picked'):n?n+T(n>1?' sticks of kaarten gevonden. Kies er een.':' stick of kaart gevonden. Kies hem.',n>1?' sticks or cards found. Pick one.':' stick or card found. Pick it.'):T('Geen stick aangesloten','No stick plugged in');
  const need=D.items.reduce((a,i)=>a+(i.found&&!i.found.have?i.found.size:0),0),miss=D.items.filter(i=>!i.found?.have).length;
- const ft=`${T('Je map: ','Your folder: ')}${esc(D.home)}${D.free>=0?' · '+gb(D.free)+T(' vrij',' free'):''}<br>${j?'':miss?`<button id="getall" style="margin:10px 8px 0 0">${T('Alles downloaden','Download everything')}${need?' ('+gb(need)+')':''}</button>`:''}${j?'':`<button id="look" style="margin-top:10px" ${D.looking?'disabled':''}>${D.looking?T('Zoekt nieuwe versies…','Looking for new versions…'):T('Zoek nieuwe versies','Look for new versions')}</button>`}`;if(draw.ft!==ft){draw.ft=ft;$('foot').innerHTML=ft}}
+ const ft=`${T('Je map: ','Your folder: ')}${esc(D.home)}${D.free>=0?' · '+gb(D.free)+T(' vrij',' free'):''}<br>${j?'':miss?`<button id="getall" style="margin:10px 8px 0 0">${T('Alles downloaden','Download everything')}${need?' ('+gb(need)+')':''}</button>`:''}${j?'':`<button id="look" style="margin-top:10px" ${D.looking?'disabled':''}>${D.looking?T('Zoekt nieuwe versies…','Looking for new versions…'):T('Zoek nieuwe versies','Look for new versions')}</button> <button id="spl" style="margin-top:10px" aria-pressed="${ck('s')!=='off'}">${T('Opstartscherm: ','Start screen: ')}${ck('s')==='off'?T('uit','off'):T('aan','on')}</button>`}`;if(draw.ft!==ft){draw.ft=ft;$('foot').innerHTML=ft}}
 async function api(n,q){try{const r=await(await fetch('api/'+n,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q||{})})).json();await load();return r.code||''}catch{return 'other'}}
 async function load(){try{D=await(await fetch('api/state')).json();lost=0;draw()}catch{if(++lost===3&&!load.bye){$('body').innerHTML=`<h2>${T('Glyph Stamp is gesloten','Glyph Stamp is closed')}</h2><p class="dim">${T('Start het programma opnieuw. Dit tabblad mag dicht.','Start the program again. You can close this tab.')}</p>`;$('foot').textContent='';draw.sig=''}}}
 const say=c=>{const m=$('am'),e=err(c);if(c&&m)m.textContent=e[0]+(e[1]?' '+e[1]:'')};
@@ -151,12 +161,40 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(i==='add'){const n=$('an').value,c=await api('add',{tab:S.tab,dev:S.dev,name:n,src:$('au').value});if(c)return say(c);S.view='form';const o=mine().filter(x=>x.own);S.src='i:'+(o.find(x=>x.name===n.trim().replace(/\s+/g,' '))||o[0]||{}).id}
  else if(i==='yes'){b.disabled=true;const d=drv(),x=src();if(!d)return;const c=S.tab==='wipe'?await api('wipe',{drive:d.id,fs:S.fs}):await api('write',{drive:d.id,check:S.check,eject:S.eject,...(x.i?{item:x.i.id}:{file:x.f.rel})});if(c){b.disabled=false;return say(c)}S.view='form';S.drv='';return draw()}
  else if(i==='lang'){nl=!nl;put('l',nl?'nl':'en');return draw(true)}
+ else if(i==='spl'){put('s',ck('s')==='off'?'on':'off');return draw(true)}
  else if(i==='mode'){const M=['dark','oled','light'],m=M[(M.indexOf(document.documentElement.dataset.m||'dark')+1)%3];document.documentElement.dataset.m=m;put('m',m);return}
  else if(i==='quit'){const c=await api('quit');if(!c){load.bye=1;D=null;$('body').innerHTML=`<h2>${T('Tot ziens','Goodbye')}</h2><p class="dim">${T('Glyph Stamp is gesloten. Dit tabblad mag dicht.','Glyph Stamp is closed. You can close this tab.')}</p>`;$('foot').textContent='';$('status').textContent=''}return}
  else return;
  draw()});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='an')$('au').focus();else if(e.key==='Enter'&&e.target.id==='au')$('add').click()});
 if(ck('m'))document.documentElement.dataset.m=ck('m');
+// ---- the start screen: the logo comes down like a stamp, then a few real checks. Any key or click skips it.
+{const el=$('splash'),LET={G:'0111110 1111111 1100000 1100000 1101111 1100011 1111111 0111110',L:'1100000 1100000 1100000 1100000 1100000 1100000 1111111 1111111',Y:'1100011 1100011 1100011 1111111 0111110 0011100 0011100 0011100',P:'1111110 1111111 1100011 1100011 1111111 1111110 1100000 1100000',H:'1100011 1100011 1100011 1111111 1111111 1100011 1100011 1100011',S:'0111111 1111111 1100000 1111110 0111111 0000011 1111111 1111110',T:'1111111 1111111 0011100 0011100 0011100 0011100 0011100 0011100',A:'0111110 1111111 1100011 1100011 1111111 1111111 1100011 1100011',M:'1100011 1110111 1111111 1111111 1101011 1100011 1100011 1100011'};
+ let seen=0;try{seen=sessionStorage.getItem('uws')}catch{} // not again when the page is only reloaded
+ const wait=t=>new Promise(r=>setTimeout(r,t));let gone=false;
+ const close=()=>{if(gone)return;gone=true;removeEventListener('keydown',key,true);el.classList.add('out');setTimeout(()=>el.remove(),350)};
+ const key=e=>{if(['Shift','Control','Alt','Meta'].includes(e.key))return;e.preventDefault();e.stopPropagation();close()};
+ if(seen||ck('s')==='off'){gone=true;el.remove()}
+ else{try{sessionStorage.setItem('uws','1')}catch{}
+  const px=[];['GLYPH','STAMP'].forEach((w,l)=>[...w].forEach((c,n)=>LET[c].split(' ').forEach((row,y)=>[...row].forEach((v,x)=>v==='1'&&px.push([(n*8+x)*10,(l*9.6+y)*10])))));
+  const R=(d,g)=>px.map(([x,y])=>`<rect x="${x+d-g}" y="${y+d-g}" width="${10+2*g}" height="${10+2*g}"/>`).join('');
+  $('logo').setAttribute('viewBox','-6 -6 408 194');
+  $('logo').innerHTML=`<defs><linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="176"><stop offset="0" stop-color="#ffd98c"/><stop offset=".5" stop-color="#ffb340"/><stop offset="1" stop-color="#c47a10"/></linearGradient></defs><g fill="#120e09">${R(6,2)}</g><g fill="#6b4a14">${R(6,0)}</g><g fill="#120e09">${R(0,2)}</g><g fill="url(#lg)">${R(0,0)}</g>`;
+  addEventListener('keydown',key,true);el.addEventListener('click',close);
+  $('ss').textContent=T('nakijken…','checking…');$('sk').textContent=T('Druk op een toets om over te slaan','Press any key to skip');
+  const n=(c,a,b)=>c+' '+(c===1?a:b);
+  const CHECK=[
+   [()=>T('Map','Folder'),()=>D.free>=0?[D.free>5e9,gb(D.free)+T(' vrij',' free')]:[true,T('gevonden','found')]],
+   [()=>T('Downloads','Downloads'),()=>{const c=D.files.length;return [true,c?n(c,T('bestand','file'),T('bestanden','files')):T('nog geen','none yet')]}],
+   [()=>T('Bibliotheek','Library'),async()=>{for(let i=0;i<8&&D.looking&&!gone;i++)await wait(250);const f=D.items.filter(i=>i.found?.file).length;return D.looking&&!f?[true,T('zoekt nieuwe versies…','looking for new versions…')]:f?[true,f+T(' van ',' of ')+D.items.length+T(' gevonden',' found')]:[false,T('geen internet','no internet')]}],
+   [()=>T('Toestemming','Permission'),()=>D.canAsk?[true,D.os==='linux'?T('met je wachtwoord','with your password'):T('beheerder','administrator')]:[false,T('pkexec ontbreekt','pkexec is missing')]],
+   [()=>T('Sticks en kaarten','Sticks and cards'),()=>{if(D.driveError)return [false,T('kon niet kijken','could not look')];const c=drvs().length;return [true,c?n(c,T('gevonden','found'),T('gevonden','found')):T('nog geen ingestoken','none plugged in yet')]}]];
+  (async()=>{for(let i=0;i<60&&!D&&!gone;i++)await wait(100);if(!D)return close();
+   $('sv').textContent=T('versie ','version ')+D.version+' · '+D.home;await wait(450);
+   for(let i=0;i<CHECK.length&&!gone;i++){const [ok,t]=await CHECK[i][1](),d=document.createElement('div');
+    d.innerHTML=`<span class="${ok?'ok':'no'}">${ok?'[ OK ]':'[ !! ]'}</span><span></span><span></span>`;d.children[1].textContent=CHECK[i][0]();d.children[2].textContent=t;
+    if(gone)return;$('sr').append(d);$('sb').style.width=(i+1)/CHECK.length*100+'%';await wait(260)}
+   if(!gone){$('ss').textContent=T('klaar','ready');await wait(900);close()}})()}}
 (async function loop(){if(!load.bye)await load();setTimeout(loop,1000)})();
 }
 </script></body></html>

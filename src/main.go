@@ -27,7 +27,7 @@ import (
 	"github.com/ulikunitz/xz"
 )
 
-var version = "0.1.0"
+var version = "0.2.0"
 
 //go:embed ui.html
 var page string
@@ -444,7 +444,7 @@ func (a *App) handler(root, host string) http.Handler {
 			rows = append(rows, x)
 		}
 		reply(w, map[string]any{"os": runtime.GOOS, "version": version, "home": a.home, "free": freeSpace(a.home), "drives": a.drives,
-			"driveError": a.derr, "items": rows, "files": files, "looking": a.looking, "job": a.job})
+			"driveError": a.derr, "canAsk": canAsk(), "items": rows, "files": files, "looking": a.looking, "job": a.job})
 	})
 	drive := func(q map[string]any) (Drive, error) {
 		a.Lock()

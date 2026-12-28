@@ -55,6 +55,8 @@ func helperCommand(args []string) (*exec.Cmd, error) {
 	return hidden(self, append([]string{"helper"}, args...)...), nil
 }
 
+func canAsk() bool { return true } // it already started as administrator
+
 func userID() int { return 0 }
 
 func freeSpace(p string) int64 {
