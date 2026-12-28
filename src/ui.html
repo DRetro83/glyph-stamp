@@ -51,7 +51,7 @@ details{margin-top:22px;border:1px solid var(--hi);padding:0 12px}details[open]{
 #splash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;cursor:pointer;background:radial-gradient(ellipse at center,#2b2621 0%,#24201c 60%,#1a1714 100%);color:#d8c8a8;transition:opacity .3s}
 #splash::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);pointer-events:none}
 #splash.out{opacity:0;pointer-events:none}
-#splash svg{width:min(100%,560px);height:auto;filter:drop-shadow(0 0 14px rgba(224,176,48,.18));animation:stamp .45s cubic-bezier(.3,0,.6,1) both}
+#splash svg{width:min(100%,500px,75vh);height:auto;filter:drop-shadow(0 0 14px rgba(224,176,48,.18));animation:stamp .45s cubic-bezier(.3,0,.6,1) both}
 @keyframes stamp{0%{transform:scale(1.5);opacity:0}65%{transform:scale(.97);opacity:1}100%{transform:none}}
 #splash .in{width:min(100%,560px)}#splash .ver{margin:30px 0 36px;text-align:center;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#998b73;overflow-wrap:anywhere}
 #splash .rows{min-height:7.5em;font-size:14px;line-height:1.3}#splash .rows div{display:flex;gap:1.2em;animation:rowin .25s both}@keyframes rowin{0%{opacity:0;transform:translateY(3px)}}
@@ -249,10 +249,10 @@ if(ck('m'))document.documentElement.dataset.m=ck('m');
  const key=e=>{if(['Shift','Control','Alt','Meta'].includes(e.key))return;e.preventDefault();e.stopPropagation();close()};
  if(seen||ck('s')==='off'){gone=true;el.remove()}
  else{try{sessionStorage.setItem('uws','1')}catch{}
-  const px=[];['STAMP'].forEach((w,l)=>[...w].forEach((c,n)=>LET[c].split(' ').forEach((row,y)=>[...row].forEach((v,x)=>v==='1'&&px.push([(n*8+x)*10,(l*9.6+y)*10])))));
+  const px=[];['GLYPH','STAMP'].forEach((w,l)=>[...w].forEach((c,n)=>LET[c].split(' ').forEach((row,y)=>[...row].forEach((v,x)=>v==='1'&&px.push([(n*8+x)*10,(l*10+y)*10])))));
   const R=(d,g)=>px.map(([x,y])=>`<rect x="${x+d-g}" y="${y+d-g}" width="${10+2*g}" height="${10+2*g}"/>`).join('');
-  $('logo').setAttribute('viewBox','-6 -6 408 98');
-  $('logo').innerHTML=`<defs><linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="80"><stop offset="0" stop-color="#f6d468"/><stop offset=".5" stop-color="#e0b030"/><stop offset="1" stop-color="#b8841a"/></linearGradient></defs><g fill="#120e09">${R(6,2)}</g><g fill="#6b4a14">${R(6,0)}</g><g fill="#120e09">${R(0,2)}</g><g fill="url(#lg)">${R(0,0)}</g>`;
+  $('logo').setAttribute('viewBox','-6 -6 408 198');
+  $('logo').innerHTML=`<defs><linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100" spreadMethod="repeat"><stop offset="0" stop-color="#f6d468"/><stop offset=".4" stop-color="#e0b030"/><stop offset=".8" stop-color="#b8841a"/></linearGradient></defs><g fill="#120e09">${R(6,2)}</g><g fill="#6b4a14">${R(6,0)}</g><g fill="#120e09">${R(0,2)}</g><g fill="url(#lg)">${R(0,0)}</g>`;
   addEventListener('keydown',key,true);el.addEventListener('click',close);
   $('ss').innerHTML=T('nakijken','checking')+'<span class="cur">_</span>';$('sk').textContent=T('Druk op een toets om over te slaan','Press any key to skip');
   const n=(c,a,b)=>c+' '+(c===1?a:b);

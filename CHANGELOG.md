@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4
+
+- GLYPH is back above STAMP on the start screen
+
 ## 0.4.3
 
 - The start screen now looks like the one of DBash
