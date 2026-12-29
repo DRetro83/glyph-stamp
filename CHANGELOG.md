@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- Tells you when there is a new version. On Linux one click updates it: the new file is checked with sha256 before it replaces the old one. Nothing happens by itself
+
 ## 0.4.5
 
 - The scrollbar matches Glyph, in every colour

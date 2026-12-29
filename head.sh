@@ -54,7 +54,7 @@ for C in "$CACHE" "/tmp/glyph-stamp-$(id -u)"; do
     tail -n +"$N" "$SELF" | tar -xOf - "$A.gz" | gzip -dc > "$BIN.new" || continue
     chmod 755 "$BIN.new"; mv "$BIN.new" "$BIN"
   fi
-  if "$BIN" --version >/dev/null 2>&1; then exec "$BIN" --home "$DIR" "$@"; fi
+  if "$BIN" --version >/dev/null 2>&1; then exec "$BIN" --home "$DIR" --self "$SELF" "$@"; fi
 done
 say "Glyph Stamp could not be unpacked."
 exit 1

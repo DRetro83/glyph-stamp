@@ -31,7 +31,11 @@ threading.Thread(target=udev,daemon=True).start()
 def ok(n,c,x=''):
     print('OK  ' if c else 'FOUT',n,'' if c else x)
     if not c:bad.append(n)
-P=sp.Popen([W+'/glyph-stamp-test','--home','/mnt/uwhome','--no-browser'],env=E,stdout=sp.PIPE,text=True)
+open('/mnt/uwhome/Glyph-Stamp.sh','w').write('#!/bin/sh\necho oud\n')
+new=b'#!/bin/sh\necho nieuw > /mnt/uwhome/herstart\n';open(R+'/f/Glyph-Stamp.sh','wb').write(new)
+def rel(sum,tag='v99.0.1'):web.H.stamp=[{'tag_name':tag,'prerelease':True,'assets':[{'name':'Glyph-Stamp.sh','size':len(new),'digest':'sha256:'+sum,'browser_download_url':'http://127.0.0.1:8099/f/Glyph-Stamp.sh'}]},{'tag_name':'v0.0.1','assets':[]}]
+rel('0'*64 if 0 else hashlib.sha256(new).hexdigest())
+P=sp.Popen([W+'/glyph-stamp-test','--home','/mnt/uwhome','--self','/mnt/uwhome/Glyph-Stamp.sh','--no-browser'],env=E,stdout=sp.PIPE,text=True)
 P.stdout.readline();u=re.search(r'http\S+',P.stdout.readline())[0]
 op=U.build_opener(U.ProxyHandler({}))
 def st():return json.loads(op.open(u+'api/state').read())
@@ -132,10 +136,14 @@ try:
         ok(tb+': verkeerde plaats geweigerd',do(op='delete',num=a['num'],start=b['start'],size=b['size'])['code']=='changed' and do(op='add',start=a['start'],size=40*G,fs='ext4')['code']=='changed')
         j=do(op='delete',num=b['num'],start=b['start'],size=b['size']);d=fresh(1);ok(tb+': verwijderen, buur blijft gelijk',j['end']=='done' and len(d['parts'])==1 and sha_at(a['start'],a['size'])==keep,(j,d))
     sys0=sha(SYS,1<<20);ok('partities: systeemschijf geweigerd','"gone"' in h('part','--id',idd,'--op','table','--table','gpt') and sha(SYS,1<<20)==sys0)
+    s=st();ok('nieuwe versie gemeld',s['newer'] and s['newer']['version']=='99.0.1' and s['newer']['can'],s['newer'])
+    ok('niets vanzelf vervangen',b'oud' in open('/mnt/uwhome/Glyph-Stamp.sh','rb').read())
+    open(R+'/f/Glyph-Stamp.sh','wb').write(new[:-2]+b'!\n');api('update');j=wait();ok('foute update geweigerd, oude blijft',j['code']=='sum' and b'oud' in open('/mnt/uwhome/Glyph-Stamp.sh','rb').read() and not os.path.exists('/mnt/uwhome/Glyph-Stamp.sh.new'),j)
+    open(R+'/f/Glyph-Stamp.sh','wb').write(new);api('update');j=wait();s=st();ok('bijgewerkt',j['end']=='done' and open('/mnt/uwhome/Glyph-Stamp.sh','rb').read()==new and s['updated'] and not s['newer'],j)
     try:c=op.open(U.Request(u+'api/state',headers={'Host':'evil.com'})).status
     except Exception as e:c=e.code
     ok('andere website komt er niet in',c==404)
-    api('quit');ok('afsluiten',P.wait(5)==0)
+    api('restart');ok('opnieuw starten: oude stopt, nieuwe start',P.wait(5)==0 and os.path.exists('/mnt/uwhome/herstart'))
 finally:
     P.poll() is None and P.kill()
     for m in('/srv/uwsys','/mnt/uwhome','/mnt/uwstick'):sh('umount '+m)

@@ -42,3 +42,14 @@ func TestWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestNewer(t *testing.T) {
+	for _, x := range []struct {
+		a, b string
+		want bool
+	}{{"v0.5.1", "0.5.0", true}, {"v0.10.0", "0.9.9", true}, {"v0.5.0", "0.5.0", false}, {"v0.4.9", "0.5.0", false}, {"nightly", "0.5.0", false}, {"v1.0.0-rc1", "0.5.0", false}} {
+		if newerThan(x.a, x.b) != x.want {
+			t.Fatal(x)
+		}
+	}
+}

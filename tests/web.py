@@ -19,7 +19,7 @@ os.system(f'cd {R}/f && head -c 52428800 /dev/urandom > h.raw && head -c 2000000
 bad=blob('/f/bad.iso',5);blob('/f/plain.iso',5)
 hx=hashlib.sha256(open(R+'/f/glyph-handheld-rp6-20261228.img.xz','rb').read()).hexdigest()
 class H(http.server.BaseHTTPRequestHandler):
-    log=[]
+    log=[];stamp=[]
     def log_message(s,*a):pass
     def do_HEAD(s):s.do_GET(True)
     def do_GET(s,head=False):
@@ -29,6 +29,7 @@ class H(http.server.BaseHTTPRequestHandler):
         as_=lambda n,dg,t:{'name':n,'size':os.path.getsize(R+'/f/'+n),'digest':dg,'browser_download_url':b+'/f/'+n,'updated_at':t}
         if p.startswith('/api/repos/DRetro83/glyph/'):return js([{'tag_name':'deb','assets':[]},{'tag_name':'glyph-iso','prerelease':True,'assets':[as_('glyph-0.9.9-amd64.iso','sha256:'+g,'2026-12-20T00:00:00Z')]}])
         if p.startswith('/api/repos/DRetro83/glyph-handheld/'):return js([{'tag_name':'rp6','assets':[as_('glyph-handheld-rp6-20261228.img.xz','sha256:'+hx,'2026-12-20T00:00:00Z')]}])
+        if p.startswith('/api/repos/DRetro83/glyph-stamp/'):return js(H.stamp)
         if p.startswith('/api/repos/x/bad/'):return js([{'tag_name':'v1','assets':[as_('bad.iso','sha256:'+'a'*64,'2026-12-20T00:00:00Z')]}])
         if p=='/cdimage/archive/':x=b'<a href="12.9.0/">x</a><a href="12.14.0/">x</a><a href="11.11.0/">';s.send_response(200);s.end_headers();s.wfile.write(x);return
         f=R+p

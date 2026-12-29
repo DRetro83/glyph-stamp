@@ -27,7 +27,7 @@ import (
 	"github.com/ulikunitz/xz"
 )
 
-var version = "0.4.5"
+var version = "0.5.0"
 
 //go:embed ui.html
 var page string
@@ -57,6 +57,9 @@ type Job struct {
 type App struct {
 	sync.Mutex
 	home    string
+	self    string // the .sh this was started from
+	newer   *Newer
+	updated bool
 	looks   sync.Mutex
 	drives  []Drive
 	derr    string
@@ -458,7 +461,7 @@ func (a *App) handler(root, host string) http.Handler {
 			rows = append(rows, x)
 		}
 		reply(w, map[string]any{"os": runtime.GOOS, "version": version, "home": a.home, "free": freeSpace(a.home), "drives": a.drives,
-			"driveError": a.derr, "canAsk": canAsk(), "items": rows, "files": files, "looking": a.looking, "job": a.job})
+			"driveError": a.derr, "canAsk": canAsk(), "newer": a.newer, "updated": a.updated, "items": rows, "files": files, "looking": a.looking, "job": a.job})
 	})
 	drive := func(q map[string]any) (Drive, error) {
 		a.Lock()
@@ -566,6 +569,33 @@ func (a *App) handler(root, host string) http.Handler {
 			}
 			return nil
 		})
+	})
+	post("update", func(map[string]any) error {
+		a.Lock()
+		n := a.newer
+		a.Unlock()
+		if n == nil || !n.Can {
+			return fail("nofile", "")
+		}
+		return a.start(&Job{Kind: "update", Name: "Glyph Stamp " + n.Version, Steps: []string{"dl"}}, func(ctx context.Context, j *Job) error {
+			if err := replaceSelf(ctx, a.self, *n, func(s string, at, t int64) { a.step(j, s, at, t) }); err != nil {
+				return err
+			}
+			a.Lock()
+			a.newer, a.updated = nil, true
+			a.Unlock()
+			return nil
+		})
+	})
+	post("restart", func(map[string]any) error {
+		a.Lock()
+		defer a.Unlock()
+		if !a.updated || (a.job != nil && a.job.End == "") {
+			return fail("running", "")
+		}
+		a.updated = false // once
+		a.restart()
+		return nil
 	})
 	post("stop", func(map[string]any) error {
 		a.Lock()
@@ -686,12 +716,16 @@ func main() {
 	if len(args) > 1 && args[0] == "helper" {
 		os.Exit(helper(args[1:]))
 	}
-	home, browser, tab := "", true, false
+	home, self, browser, tab := "", "", true, false
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--home":
 			if i++; i < len(args) {
 				home = args[i]
+			}
+		case "--self":
+			if i++; i < len(args) {
+				self = args[i]
 			}
 		case "--browser": // a normal tab instead of a window of its own
 			tab = true
@@ -715,7 +749,7 @@ func main() {
 	if elevate(args) {
 		return
 	}
-	a := &App{home: pickHome(home), found: map[string]Found{}, drives: []Drive{}, quit: make(chan struct{}), seen: time.Now()}
+	a := &App{home: pickHome(home), self: self, found: map[string]Found{}, drives: []Drive{}, quit: make(chan struct{}), seen: time.Now()}
 	if _, err := os.Stat(filepath.Join(a.home, "library.txt")); err != nil {
 		_ = saveOwn(a.home, nil)
 	}
@@ -730,6 +764,7 @@ func main() {
 	host := l.Addr().String()
 	go a.watchDrives()
 	go a.lookUp()
+	go a.lookNewer()
 	go func() {
 		srv := &http.Server{Handler: a.handler(root, host), ReadHeaderTimeout: 10 * time.Second}
 		_ = srv.Serve(l)
