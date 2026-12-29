@@ -54,4 +54,7 @@ jobs:
           [ "v$V" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME does not match version $V"; exit 1; }
           awk -v v="$V" '/^## /{p=($2==v);next} p' CHANGELOG.md > notes.md
           case "$V" in 0.*) PRE=--prerelease ;; *) PRE= ;; esac
-          gh release create "$GITHUB_REF_NAME" $PRE --title "Glyph Stamp $V" --notes-file notes.md out/*
+          # a release made by hand on GitHub gets its text and files here
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" $PRE --title "Glyph Stamp $V" --notes-file notes.md
+          gh release edit "$GITHUB_REF_NAME" $PRE --title "Glyph Stamp $V" --notes-file notes.md
+          gh release upload "$GITHUB_REF_NAME" out/* --clobber
