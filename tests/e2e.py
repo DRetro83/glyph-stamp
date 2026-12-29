@@ -32,7 +32,7 @@ def ok(n,c,x=''):
     print('OK  ' if c else 'FOUT',n,'' if c else x)
     if not c:bad.append(n)
 open('/mnt/uwhome/Glyph-Stamp.sh','w').write('#!/bin/sh\necho oud\n')
-new=b'#!/bin/sh\necho nieuw > /mnt/uwhome/herstart\n';open(R+'/f/Glyph-Stamp.sh','wb').write(new)
+sh('rm -f /tmp/uw-herstart');new=b'#!/bin/sh\necho nieuw > /tmp/uw-herstart\n';open(R+'/f/Glyph-Stamp.sh','wb').write(new)
 def rel(sum,tag='v99.0.1'):web.H.stamp=[{'tag_name':tag,'prerelease':True,'assets':[{'name':'Glyph-Stamp.sh','size':len(new),'digest':'sha256:'+sum,'browser_download_url':'http://127.0.0.1:8099/f/Glyph-Stamp.sh'}]},{'tag_name':'v0.0.1','assets':[]}]
 rel('0'*64 if 0 else hashlib.sha256(new).hexdigest())
 P=sp.Popen([W+'/glyph-stamp-test','--home','/mnt/uwhome','--self','/mnt/uwhome/Glyph-Stamp.sh','--no-browser'],env=E,stdout=sp.PIPE,text=True)
@@ -143,7 +143,7 @@ try:
     try:c=op.open(U.Request(u+'api/state',headers={'Host':'evil.com'})).status
     except Exception as e:c=e.code
     ok('andere website komt er niet in',c==404)
-    api('restart');ok('opnieuw starten: oude stopt, nieuwe start',P.wait(5)==0 and os.path.exists('/mnt/uwhome/herstart'))
+    api('restart');ok('opnieuw starten: oude stopt, nieuwe start',P.wait(5)==0 and any(os.path.exists('/tmp/uw-herstart') or time.sleep(.1) for _ in range(50)))
 finally:
     P.poll() is None and P.kill()
     for m in('/srv/uwsys','/mnt/uwhome','/mnt/uwstick'):sh('umount '+m)
