@@ -53,6 +53,12 @@ for C in "$CACHE" "/tmp/glyph-stamp-$(id -u)"; do
     N=$(awk '/^__PAYLOAD__$/{print NR+1; exit}' "$SELF")
     tail -n +"$N" "$SELF" | tar -xOf - "$A.gz" | gzip -dc > "$BIN.new" || continue
     chmod 755 "$BIN.new"; mv "$BIN.new" "$BIN"
+    # unpacked copies of older versions, not used for a week or more
+    for d in "$C"/*; do
+      if [ "$d" != "$C/$BUILD" ] && [ ! -L "$d" ] && [ -n "$(find "$d/glyph-stamp" -maxdepth 0 -type f -mtime +7 2>/dev/null)" ]; then
+        rm -f "$d/glyph-stamp"; rmdir "$d" 2>/dev/null || true
+      fi
+    done
   fi
   if "$BIN" --version >/dev/null 2>&1; then exec "$BIN" --home "$DIR" --self "$SELF" "$@"; fi
 done

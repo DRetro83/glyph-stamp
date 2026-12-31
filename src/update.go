@@ -111,12 +111,16 @@ func replaceSelf(ctx context.Context, self string, n Newer, step func(string, in
 
 func (a *App) lookNewer() {
 	n, err := findNewer(context.Background(), a.self)
-	if err != nil || n == nil {
+	a.Lock()
+	defer a.Unlock()
+	if err != nil {
+		a.checked = "err"
 		return
 	}
-	a.Lock()
-	a.newer = n
-	a.Unlock()
+	a.checked = "ok"
+	if !a.updated {
+		a.newer = n
+	}
 }
 
 // restart starts the new file and ends this one.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1
+
+- The version is always at the bottom, with whether you have the newest one. *Look for new versions* now also looks for Glyph Stamp itself
+- Old versions of ISO and IMG files: after a download it asks whether they can go, with the names and the room it gives. Never by itself, and only files that Glyph Stamp downloaded
+- Shows the version of Glyph OS (and the date of Glyph handheld), as it already did for Debian
+- Unpacked copies of older versions of Glyph Stamp are cleaned up after a week
+
 ## 0.5.0
 
 - Tells you when there is a new version. On Linux one click updates it: the new file is checked with sha256 before it replaces the old one. Nothing happens by itself

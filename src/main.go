@@ -27,7 +27,7 @@ import (
 	"github.com/ulikunitz/xz"
 )
 
-var version = "0.5.0"
+var version = "0.5.1"
 
 //go:embed ui.html
 var page string
@@ -60,6 +60,7 @@ type App struct {
 	self    string // the .sh this was started from
 	newer   *Newer
 	updated bool
+	checked string // did it look for a newer Glyph Stamp: "", ok, err
 	looks   sync.Mutex
 	drives  []Drive
 	derr    string
@@ -125,6 +126,8 @@ func (a *App) lookUp() {
 	a.looking = true
 	a.Unlock()
 	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() { defer wg.Done(); a.lookNewer() }()
 	gate := make(chan bool, 4)
 	for _, it := range allItems(a.home) {
 		wg.Add(1)
@@ -461,7 +464,7 @@ func (a *App) handler(root, host string) http.Handler {
 			rows = append(rows, x)
 		}
 		reply(w, map[string]any{"os": runtime.GOOS, "version": version, "home": a.home, "free": freeSpace(a.home), "drives": a.drives,
-			"driveError": a.derr, "canAsk": canAsk(), "newer": a.newer, "updated": a.updated, "items": rows, "files": files, "looking": a.looking, "job": a.job})
+			"driveError": a.derr, "canAsk": canAsk(), "newer": a.newer, "updated": a.updated, "checked": a.checked, "old": oldFiles(a.home, items, a.found), "items": rows, "files": files, "looking": a.looking, "job": a.job})
 	})
 	drive := func(q map[string]any) (Drive, error) {
 		a.Lock()
@@ -645,6 +648,16 @@ func (a *App) handler(root, host string) http.Handler {
 		return saveOwn(a.home, keep)
 	})
 	post("look", func(map[string]any) error { go a.lookUp(); return nil })
+	post("clean", func(q map[string]any) error {
+		rels := map[string]bool{}
+		l, _ := q["files"].([]any)
+		for _, x := range l {
+			if s, ok := x.(string); ok {
+				rels[s] = true
+			}
+		}
+		return a.clean(rels)
+	})
 	post("folder", func(q map[string]any) error {
 		tab := "iso"
 		if str(q, "tab") == "img" {
@@ -764,7 +777,6 @@ func main() {
 	host := l.Addr().String()
 	go a.watchDrives()
 	go a.lookUp()
-	go a.lookNewer()
 	go func() {
 		srv := &http.Server{Handler: a.handler(root, host), ReadHeaderTimeout: 10 * time.Second}
 		_ = srv.Serve(l)

@@ -43,6 +43,22 @@ func TestWrite(t *testing.T) {
 	}
 }
 
+func TestOlderName(t *testing.T) {
+	for _, x := range []struct {
+		a, b string
+		want bool
+	}{
+		{"glyph-1.0.9-amd64.iso", "glyph-1.0.33-amd64.iso", true}, {"glyph-1.0.33-amd64.iso", "glyph-1.0.9-amd64.iso", false},
+		{"glyph-1.0.33-amd64.iso", "glyph-1.0.33-amd64.iso", false}, {"debian-13.8.0-arm64-netinst.iso", "debian-13.9.0-amd64-netinst.iso", false},
+		{"debian-live-13.8.0-amd64-kde.iso", "debian-live-13.9.0-amd64-gnome.iso", false}, {"glyph-handheld-rp6-20261127.img.xz", "glyph-handheld-rp6-20261228.img.xz", true},
+		{"arch.iso", "arch.iso", false},
+	} {
+		if olderName(x.a, x.b) != x.want {
+			t.Fatal(x)
+		}
+	}
+}
+
 func TestNewer(t *testing.T) {
 	for _, x := range []struct {
 		a, b string
