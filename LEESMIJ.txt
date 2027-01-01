@@ -21,6 +21,10 @@ OP EEN STICK MEENEMEN
   Kopieer deze hele map naar een stick met exFAT. Je hebt dan een tweede stick nodig
   om op te schrijven: de stick met dit programma wordt nooit gewist.
 
+BIJWERKEN
+  Is er een nieuwe Glyph Stamp, dan staat dat bovenaan. Op Linux is een klik genoeg,
+  op Windows download je de nieuwe .exe. Oude ISO's gooit hij nooit vanzelf weg.
+
 LET OP
   Schrijven wist alles op de gekozen stick of kaart. Kijk goed na welke je kiest.
   Nodig op Linux: pkexec (staat op bijna elk bureaublad), en voor leegmaken met

@@ -84,7 +84,7 @@ const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#
 const ck=k=>(document.cookie.match('(?:^|; )uw'+k+'=([a-z]+)')||[])[1],put=(k,v)=>document.cookie='uw'+k+'='+v+';path=/;max-age=31536000;SameSite=Strict';
 let nl=(ck('l')||(navigator.language||'').slice(0,2))==='nl';const T=(n,e)=>nl?n:e;
 const num=(n,d)=>n.toFixed(d).replace('.',nl?',':'.'),gb=b=>b<1e6?Math.max(1,Math.round(b/1e3))+' kB':b<1e9?Math.round(b/1e6)+' MB':num(b/1e9,1)+' GB';
-let D=null,S={tab:'iso',dev:'pc64',src:'',drv:'',check:true,eject:true,ext:false,fs:'exfat',view:'form',pick:'',op:'',pfs:'exfat',psize:0,plab:'',table:'gpt'},msg='',last='',lost=0;
+let D=null,S={tab:'iso',dev:'pc64',src:'',drv:'',check:true,eject:true,ext:false,fs:'exfat',view:'form',pick:'',op:'',pfs:'exfat',psize:0,plab:'',table:'gpt'},last='',lost=0;
 const DEV=()=>[['pc64','64-bit pc',T('Bijna elke pc en laptop.','Almost every pc and laptop.')],['pc32','32-bit pc',T("Voor heel oude pc's. Dit is Debian 12: nieuwere versies bestaan niet voor 32-bit. Krijgt updates tot 30 juni 2028.",'For very old pcs. This is Debian 12: there is nothing newer for 32-bit. Updates until 30 June 2028.')],['arm64','64-bit ARM',T('Voor ARM-toestellen die opstarten zoals een pc (UEFI). Een Raspberry Pi of handheld heeft meestal een IMG nodig.','For ARM devices that start like a pc (UEFI). A Raspberry Pi or handheld mostly needs an IMG.')],['arm32','32-bit ARM',T('Voor oudere ARM-toestellen die opstarten zoals een pc (UEFI). Een bordje heeft meestal een IMG nodig.','For older ARM devices that start like a pc (UEFI). A board mostly needs an IMG.')]];
 const NET=()=>T('Klein. Kies je bureaublad tijdens het installeren','Small. Pick your desktop while installing');
 const ABOUT=()=>({glyph:T('Nieuwste versie, van GitHub','Newest version, from GitHub'),gnome:T('Live. Modern, eigen manier van werken','Live. Modern, its own way of working'),kde:T('Live. Lijkt op Windows','Live. Looks like Windows'),xfce:T('Live. Licht en eenvoudig','Live. Light and simple'),net64:NET(),net32:NET(),neta64:NET(),neta32:NET(),rp6:T('Van GitHub','From GitHub')});
@@ -92,6 +92,7 @@ const ERR=()=>({
  net:[T('Downloaden lukt niet','The download failed'),T('Controleer je internet en probeer opnieuw. Wat al binnen is, blijft bewaard.','Check your internet and try again. What came in is kept.')],
  notfound:[T('Niet gevonden','Not found'),T('Er staat op dat adres geen passend bestand.','There is no fitting file at that address.')],
  sum:[T('De download klopt niet','The download is not right'),T('Het controlegetal is anders dan dat van de maker. Het bestand is weggegooid. Probeer opnieuw.','The checksum differs from the maker\'s. The file was thrown away. Try again.')],
+ empty:[T('Het bestand is leeg','The file is empty'),T('Er staat niets in. Download het opnieuw.','There is nothing in it. Download it again.')],
  space:[T('Te weinig plaats','Not enough room'),T('Maak plaats vrij in de map van Glyph Stamp.','Make room where Glyph Stamp\'s folder is.')],
  folder:[T('Opslaan lukt niet','Saving failed'),T('In de map van Glyph Stamp kan niet geschreven worden, of ze is vol.','Glyph Stamp\'s folder can\'t be written, or it is full.')],
  small:[T('Past niet','Does not fit'),T('De image is groter dan de stick of kaart.','The image is bigger than the stick or card.')],

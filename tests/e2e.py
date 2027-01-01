@@ -4,9 +4,9 @@ import subprocess as sp,os,re,json,time,urllib.request as U,hashlib,sys,shutil,s
 import web;web.serve();R=web.R
 def sh(c):return sp.run(c,shell=True,capture_output=True,text=True).stdout.strip()
 W=web.W
-def loop(n,mb):
-    f=f'{W}/{n}.img';sh(f'rm -f {f}; truncate -s {mb}M {f}');return sh(f'losetup -fP --show {f}')
-S,B,SYS,HOME=loop('stick',256),loop('klein',30),loop('sys',64),loop('home',400)
+def loop(n,mb,extra=0): # extra sectors: a size that is not a multiple of 4096
+    f=f'{W}/{n}.img';sh(f'rm -f {f}; truncate -s {mb*1048576+extra*512} {f}');return sh(f'losetup -fP --show {f}')
+S,B,SYS,HOME=loop('stick',256,3),loop('klein',30),loop('sys',64),loop('home',400)
 for d,m in((SYS,'/srv/uwsys'),(HOME,'/mnt/uwhome'),(S,'/mnt/uwstick')):
     sh(f'mkfs.ext4 -q -F -L OUD {d}; mkdir -p {m}; mount {d} {m}')
 print('schijven stick',S,'klein',B,'systeem',SYS,'home',HOME)
@@ -152,8 +152,15 @@ try:
     api('clean',files=['ISO/glyph-0.9.9-amd64.iso','ISO/glyph-0.9.7-amd64.iso','../Glyph-Stamp.sh','ISO/Win11.iso']);ok('nieuwste en eigen bestanden kan je zo niet wissen',all(os.path.exists(I+x) for x in('glyph-0.9.9-amd64.iso','glyph-0.9.7-amd64.iso','Win11.iso')) and os.path.exists('/mnt/uwhome/Glyph-Stamp.sh'))
     api('clean',files=['ISO/glyph-0.9.8-amd64.iso']);ok('gekozen oude weg, rest blijft',not os.path.exists(I+'glyph-0.9.8-amd64.iso') and not os.path.exists(I+'glyph-0.9.8-amd64.iso.sha256') and os.path.exists(I+'Bewaar/glyph-0.9.8-amd64.iso') and len(st()['old'])==1)
     os.rename(I+'debian-13.8.0-arm64-netinst.iso',I+'weg');ok('zonder de nieuwe blijft de oude',not st()['old'])
-    # ---- looking for a newer Glyph Stamp by hand
+    # ---- looking for a newer Glyph Stamp by hand, and without internet
     ok('nagekeken',st()['checked']=='ok')
+    def look():
+        api('look');time.sleep(.3)
+        while st()['looking']:time.sleep(.1)
+        return {x['id']:x['found'] for x in st()['items']}
+    web.H.down=True;f=look()['kde'];ok('zonder internet: wat er al is, blijft bruikbaar',f['have'] and f['err']=='net' and st()['checked']=='err',f)
+    api('write',item='kde',drive=dev(S),check=True);j=wait();ok('zonder internet schrijven',j['end']=='done',j)
+    web.H.down=False;f=look()['kde'];ok('weer internet',f['have'] and not f['err'] and st()['checked']=='ok',f)
     api('restart');ok('opnieuw starten: oude stopt, nieuwe start',P.wait(5)==0 and any(os.path.exists('/tmp/uw-herstart') or time.sleep(.1) for _ in range(50)))
 finally:
     P.poll() is None and P.kill()

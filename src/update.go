@@ -126,5 +126,5 @@ func (a *App) lookNewer() {
 // restart starts the new file and ends this one.
 func (a *App) restart() {
 	start(asUser("sh", a.self))
-	time.AfterFunc(300*time.Millisecond, func() { close(a.quit) })
+	time.AfterFunc(300*time.Millisecond, a.close)
 }

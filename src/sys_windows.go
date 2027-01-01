@@ -18,9 +18,12 @@ var (
 	kernel32 = syscall.NewLazyDLL("kernel32.dll")
 )
 
-func w(s string) uintptr { p, _ := syscall.UTF16PtrFromString(s); return uintptr(unsafe.Pointer(p)) }
+// w makes a text for Windows. Turn it into a uintptr only inside the call itself: that keeps it alive.
+func w(s string) unsafe.Pointer { p, _ := syscall.UTF16PtrFromString(s); return unsafe.Pointer(p) }
 
-func complain(s string) { user32.NewProc("MessageBoxW").Call(0, w(s), w("Glyph Stamp"), 0x10) }
+func complain(s string) {
+	user32.NewProc("MessageBoxW").Call(0, uintptr(w(s)), uintptr(w("Glyph Stamp")), 0x10)
+}
 
 // elevate: Windows only lets an administrator write a whole drive, so ask once at the start.
 func elevate(args []string) bool {
@@ -40,7 +43,7 @@ func elevate(args []string) bool {
 	for _, a := range append(args, "--elevated") {
 		q = append(q, syscall.EscapeArg(a))
 	}
-	r, _, _ := shell32.NewProc("ShellExecuteW").Call(0, w("runas"), w(self), w(strings.Join(q, " ")), w(filepath.Dir(self)), 1)
+	r, _, _ := shell32.NewProc("ShellExecuteW").Call(0, uintptr(w("runas")), uintptr(w(self)), uintptr(w(strings.Join(q, " "))), uintptr(w(filepath.Dir(self))), 1)
 	if r <= 32 {
 		complain("Glyph Stamp needs administrator rights to write a USB stick.\n\nGlyph Stamp heeft beheerdersrechten nodig om een USB-stick te schrijven.")
 	}
@@ -63,7 +66,7 @@ func userID() int { return 0 }
 
 func freeSpace(p string) int64 {
 	var free uint64
-	r, _, _ := kernel32.NewProc("GetDiskFreeSpaceExW").Call(w(p), uintptr(unsafe.Pointer(&free)), 0, 0)
+	r, _, _ := kernel32.NewProc("GetDiskFreeSpaceExW").Call(uintptr(w(p)), uintptr(unsafe.Pointer(&free)), 0, 0)
 	if r == 0 {
 		return -1
 	}

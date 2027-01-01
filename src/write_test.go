@@ -43,6 +43,18 @@ func TestWrite(t *testing.T) {
 	}
 }
 
+// The last sector holds a copy of the old partition table, also when the size is not a multiple of 4096.
+func TestEnds(t *testing.T) {
+	size := int64(20<<20 + 3*512)
+	d := &ram{bytes.Repeat([]byte{7}, int(size)), size}
+	if err := writeImage(d, size, bytes.NewReader(make([]byte, 5000)), true, func() {}); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(d.b[size-1<<20:], make([]byte, 1<<20)) {
+		t.Fatal("something of the old table is left at the end")
+	}
+}
+
 func TestOlderName(t *testing.T) {
 	for _, x := range []struct {
 		a, b string

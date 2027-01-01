@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.2
+
+- Erases the last piece of a stick completely, also on sticks with an unusual size. A copy of the old layout could stay there
+- Without internet, what you downloaded before stays usable from the list
+- Closing twice quickly no longer gives an error
+- Windows: a possible crash at the start is gone
+- Clearer message when a file is empty
+
 ## 0.5.1
 
 - The version is always at the bottom, with whether you have the newest one. *Look for new versions* now also looks for Glyph Stamp itself

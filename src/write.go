@@ -110,7 +110,7 @@ func writeImage(d device, size int64, in io.Reader, check bool, dropCache func()
 		return fail("small", size)
 	}
 	for _, off := range []int64{0, size - int64(len(zero))} { // old partition tables, front and back
-		if _, err := d.WriteAt(zero, off&^4095); err != nil {
+		if _, err := d.WriteAt(zero, off); err != nil {
 			return fail("write", err)
 		}
 	}

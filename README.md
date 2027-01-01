@@ -3,7 +3,7 @@
 Put an ISO on a USB stick, or an IMG on an SD card. For Linux and Windows, with nothing to install.
 Part of [Glyph](https://github.com/DRetro83/glyph), but it runs on its own. *Nederlands: zie onderaan.*
 
-> **Test version.** It is tested on fake drives, not yet on a real stick or a real Windows pc. Use a stick without anything important on it.
+> **Test version.** Putting an ISO on a real stick works on Linux. It is not tried yet on a real Windows pc. Use a stick without anything important on it.
 
 ![The start screen](docs/start.png)
 
@@ -27,10 +27,11 @@ It opens in a window of its own if you have Chromium, Chrome, Edge, Brave or Viv
 - **Library:** Glyph OS, Glyph handheld and Debian (GNOME, KDE Plasma, Xfce, netinst), for 64-bit and 32-bit pcs and ARM. It finds the newest version by itself.
 - **Your own:** add a GitHub project or a download link, or put files in the folders `ISO` and `IMG` next to the program.
 - **Checked:** downloads are compared with the maker's sha256, and the stick is read back after writing. If a link has no checksum, it says so.
+- **Old versions:** after a download it asks whether the older ones can go. Only files it downloaded itself.
 - **Wipe:** make a stick empty again, as exFAT, FAT32 or ext4 (ext4 on Linux only).
 - **Partitions** (Linux): make, format and delete partitions on a stick, card or external disk, as exFAT, FAT32, NTFS, ext4 or Btrfs, with a GPT or MBR layout. Resizing is not possible; use GParted for that.
 
-The start screen can be turned off with the button at the bottom of the window.
+It tells you when there is a new Glyph Stamp; on Linux one click updates it. The start screen can be turned off with the button at the bottom of the window.
 
 Windows ISOs don't work: they are not made to be simply copied to a stick. Glyph Stamp says so before anything is erased.
 

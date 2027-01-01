@@ -290,7 +290,7 @@ func wipeDrive(d Drive, format, label string, uid int) error {
 		f.Close()
 		return fail("small", d.Size)
 	}
-	for _, off := range []int64{0, (d.Size - int64(len(zero))) &^ 4095} {
+	for _, off := range []int64{0, d.Size - int64(len(zero))} {
 		if _, err := f.WriteAt(zero, off); err != nil {
 			f.Close()
 			return fail("write", err)

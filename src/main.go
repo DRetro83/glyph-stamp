@@ -27,7 +27,7 @@ import (
 	"github.com/ulikunitz/xz"
 )
 
-var version = "0.5.1"
+var version = "0.5.2"
 
 //go:embed ui.html
 var page string
@@ -71,7 +71,10 @@ type App struct {
 	opened  bool      // a page has asked for something
 	bye     time.Time // the window said it was closing
 	quit    chan struct{}
+	once    sync.Once
 }
+
+func (a *App) close() { a.once.Do(func() { close(a.quit) }) }
 
 func (a *App) step(j *Job, s string, n, total int64) {
 	a.Lock()
@@ -136,10 +139,13 @@ func (a *App) lookUp() {
 			gate <- true
 			defer func() { <-gate }()
 			f, err := resolve(context.Background(), it)
+			a.Lock()
 			if err != nil {
+				if code(err).Code == "net" { // what was found before still counts
+					f = a.found[it.ID]
+				}
 				f.Err = code(err).Code
 			}
-			a.Lock()
 			a.found[it.ID] = f
 			a.Unlock()
 		}()
@@ -678,7 +684,7 @@ func (a *App) handler(root, host string) http.Handler {
 		if a.job != nil && a.job.End == "" {
 			return fail("running", "")
 		}
-		time.AfterFunc(300*time.Millisecond, func() { close(a.quit) })
+		time.AfterFunc(300*time.Millisecond, a.close)
 		return nil
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

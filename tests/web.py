@@ -19,11 +19,12 @@ os.system(f'cd {R}/f && head -c 52428800 /dev/urandom > h.raw && head -c 2000000
 bad=blob('/f/bad.iso',5);blob('/f/plain.iso',5)
 hx=hashlib.sha256(open(R+'/f/glyph-handheld-rp6-20261228.img.xz','rb').read()).hexdigest()
 class H(http.server.BaseHTTPRequestHandler):
-    log=[];stamp=[]
+    log=[];stamp=[];down=False
     def log_message(s,*a):pass
     def do_HEAD(s):s.do_GET(True)
     def do_GET(s,head=False):
         b='http://127.0.0.1:8099';p=s.path
+        if H.down:s.send_error(503);return
         def js(o):
             x=json.dumps(o).encode();s.send_response(200);s.send_header('Content-Length',str(len(x)));s.end_headers();s.wfile.write(x)
         as_=lambda n,dg,t:{'name':n,'size':os.path.getsize(R+'/f/'+n),'digest':dg,'browser_download_url':b+'/f/'+n,'updated_at':t}
