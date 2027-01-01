@@ -67,7 +67,8 @@ type File struct {
 	Tab  string `json:"tab"`
 	Name string `json:"name"`
 	Size int64  `json:"size"`
-	USB  bool   `json:"usb"` // can start from a stick when copied as it is
+	Full int64  `json:"full"` // unpacked, when that is known
+	USB  bool   `json:"usb"`  // can start from a stick when copied as it is
 }
 
 var isoRe = regexp.MustCompile(`(?i)\.iso$`)
@@ -174,7 +175,14 @@ func listFiles(home string) []File {
 				return nil
 			}
 			rel, _ := filepath.Rel(home, p)
-			r = append(r, File{Rel: filepath.ToSlash(rel), Tab: tab, Name: d.Name(), Size: st.Size(), USB: tab == "img" || startsFromUSB(p)})
+			x := File{Rel: filepath.ToSlash(rel), Tab: tab, Name: d.Name(), Size: st.Size(), USB: tab == "img" || startsFromUSB(p)}
+			if tab == "img" && !strings.HasSuffix(strings.ToLower(p), ".img") {
+				if f, err := os.Open(p); err == nil {
+					x.Full = unpackedSize(f, strings.ToLower(p))
+					f.Close()
+				}
+			}
+			r = append(r, x)
 			return nil
 		})
 	}

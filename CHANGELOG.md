@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+- New: *Back up*. Keeps a whole stick or card as one `.img.gz` in your folder IMG, checked after copying. Nothing is erased. Put it back with *IMG to card*; it says so beforehand when the stick is too small
+
 ## 0.5.2
 
 - Erases the last piece of a stick completely, also on sticks with an unusual size. A copy of the old layout could stay there

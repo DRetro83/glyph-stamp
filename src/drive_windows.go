@@ -109,6 +109,15 @@ func clean(d Drive) error {
 	return nil
 }
 
+func readDrive(d Drive) error {
+	f, err := os.Open(d.Path)
+	if err != nil {
+		return fail("busy", err)
+	}
+	defer f.Close()
+	return sendDrive(f, d.Size, os.Stdout, os.Stdin)
+}
+
 func writeDrive(d Drive, in io.Reader, check bool) error {
 	if err := clean(d); err != nil { // takes the drive letters away
 		return err

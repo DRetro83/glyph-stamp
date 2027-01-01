@@ -27,6 +27,7 @@ It opens in a window of its own if you have Chromium, Chrome, Edge, Brave or Viv
 - **Library:** Glyph OS, Glyph handheld and Debian (GNOME, KDE Plasma, Xfce, netinst), for 64-bit and 32-bit pcs and ARM. It finds the newest version by itself.
 - **Your own:** add a GitHub project or a download link, or put files in the folders `ISO` and `IMG` next to the program.
 - **Checked:** downloads are compared with the maker's sha256, and the stick is read back after writing. If a link has no checksum, it says so.
+- **Back up:** keep a whole stick or card as an `.img.gz`, and put it back later on one of the same size or bigger.
 - **Old versions:** after a download it asks whether the older ones can go. Only files it downloaded itself.
 - **Wipe:** make a stick empty again, as exFAT, FAT32 or ext4 (ext4 on Linux only).
 - **Partitions** (Linux): make, format and delete partitions on a stick, card or external disk, as exFAT, FAT32, NTFS, ext4 or Btrfs, with a GPT or MBR layout. Resizing is not possible; use GParted for that.

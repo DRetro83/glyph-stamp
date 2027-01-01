@@ -222,14 +222,14 @@ func listDrives(home string) ([]Drive, error) {
 	return drives, nil
 }
 
-func openDrive(d Drive) (*os.File, error) {
+func openDrive(d Drive, flag int) (*os.File, error) {
 	for i := len(d.mounts) - 1; i >= 0; i-- { // last opened first
 		if o, err := exec.Command("umount", d.mounts[i]).CombinedOutput(); err != nil {
 			return nil, fail("busy", strings.TrimSpace(string(o)))
 		}
 	}
 	// O_EXCL on a drive: the kernel says no while any part of it is in use
-	f, err := os.OpenFile(d.Path, os.O_RDWR|syscall.O_EXCL, 0)
+	f, err := os.OpenFile(d.Path, flag|syscall.O_EXCL, 0)
 	if err != nil {
 		return nil, fail("busy", err)
 	}
@@ -245,8 +245,18 @@ func ioctl(f *os.File, req uintptr) { _, _, _ = syscall.Syscall(syscall.SYS_IOCT
 
 func reread(f *os.File) { ioctl(f, 0x125F) } // BLKRRPART: look at the partition table again
 
+// readDrive closes what is open on it first, so the copy is not taken halfway a change.
+func readDrive(d Drive) error {
+	f, err := openDrive(d, os.O_RDONLY)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return sendDrive(f, d.Size, os.Stdout, os.Stdin)
+}
+
 func writeDrive(d Drive, in io.Reader, check bool) error {
-	f, err := openDrive(d)
+	f, err := openDrive(d, os.O_RDWR)
 	if err != nil {
 		return err
 	}
@@ -280,7 +290,7 @@ func wipeDrive(d Drive, format, label string, uid int) error {
 		return err
 	}
 	ptype := map[string]byte{"exfat": 0x07, "ntfs": 0x07, "fat32": 0x0c, "ext4": 0x83, "btrfs": 0x83}[format]
-	f, err := openDrive(d)
+	f, err := openDrive(d, os.O_RDWR)
 	if err != nil {
 		return err
 	}

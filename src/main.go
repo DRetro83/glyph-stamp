@@ -27,13 +27,13 @@ import (
 	"github.com/ulikunitz/xz"
 )
 
-var version = "0.5.2"
+var version = "0.6.0"
 
 //go:embed ui.html
 var page string
 
 type Job struct {
-	Kind      string   `json:"kind"` // write, wipe, part, get
+	Kind      string   `json:"kind"` // write, save, wipe, part, get, update
 	Name      string   `json:"name"`
 	Drive     string   `json:"drive"`
 	Tab       string   `json:"tab"`
@@ -48,6 +48,7 @@ type Job struct {
 	Check     bool     `json:"check"`
 	Unchecked bool     `json:"unchecked"` // the download had no checksum
 	Touched   bool     `json:"touched"`   // something on the drive was changed
+	Out       int64    `json:"out"`       // how big the saved file is
 	cancel    context.CancelFunc
 	t0        time.Time
 	n0        int64
@@ -351,8 +352,11 @@ func (a *App) write(ctx context.Context, j *Job, p string, d Drive, check, eject
 func unpackedSize(f *os.File, name string) int64 {
 	defer f.Seek(0, io.SeekStart)
 	end, err := f.Seek(0, io.SeekEnd)
-	if err != nil || end < 32 || !strings.HasSuffix(name, ".xz") {
-		return 0 // gzip only keeps the size modulo 4 GB
+	if err != nil || end < 32 {
+		return 0
+	}
+	if !strings.HasSuffix(name, ".xz") { // gzip itself only keeps the size modulo 4 GB
+		return gzSize(io.NewSectionReader(f, 0, end))
 	}
 	var foot [12]byte
 	if _, err := f.ReadAt(foot[:], end-12); err != nil || foot[10] != 'Y' || foot[11] != 'Z' {
@@ -512,6 +516,13 @@ func (a *App) handler(root, host string) http.Handler {
 			}
 		}
 		return fail("nofile", "")
+	})
+	post("save", func(q map[string]any) error {
+		d, err := drive(q)
+		if err != nil {
+			return err
+		}
+		return a.start(&Job{Kind: "save", Drive: d.Name, Steps: []string{"auth", "save", "check"}}, func(ctx context.Context, j *Job) error { return a.save(ctx, j, d) })
 	})
 	post("wipe", func(q map[string]any) error {
 		d, err := drive(q)

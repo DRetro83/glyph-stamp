@@ -143,6 +143,21 @@ try:
     try:c=op.open(U.Request(u+'api/state',headers={'Host':'evil.com'})).status
     except Exception as e:c=e.code
     ok('andere website komt er niet in',c==404)
+    # ---- keep a whole drive
+    Z=256*1048576+3*512;I='/mnt/uwhome/IMG/'
+    api('wipe',drive=dev(S),fs='ext4');wait();time.sleep(.3);sh(f'mount {S}p1 /mnt/uwstick; echo bewaard > /mnt/uwstick/a; head -c 9000000 /dev/urandom > /mnt/uwstick/b; sync')
+    w0=sha(S,1<<20);api('save',drive=dev(S));j=wait();one=sha(S,Z);bk=j['name'];st0=[x for x in st()['files'] if x['name']==bk]
+    ok('bewaren: klaar en nagekeken',j['end']=='done' and {'save','check'}<=set(j['seen']) and bk.startswith('backup-') and bk.endswith('.img.gz') and j['out']<20e6,j)
+    ok('bewaren: exact dezelfde inhoud, niets gewist',sh(f'zcat {I}{bk} | sha256sum').split()[0]==one and w0==sha(S,1<<20))
+    ok('bewaren: staat in de lijst, met de echte grootte',st0 and st0[0]['full']==Z,st0)
+    ok('bewaren: staat niet bij oude versies',not any('backup' in x['name'] for x in st()['old']))
+    b0=sha(B,30<<20);api('write',file='IMG/'+bk,drive=dev(B),check=True);j=wait();ok('terugzetten op kleinere: geweigerd, niets gewist',j['code']=='small' and sha(B,30<<20)==b0,j)
+    api('wipe',drive=dev(S),fs='exfat');wait();api('write',file='IMG/'+bk,drive=dev(S),check=True);j=wait();ok('terugzetten: byte voor byte gelijk, tot het einde',j['end']=='done' and sha(S,Z)==one,j)
+    web.H.down=False;api('save',drive=dev(S))
+    while st()['job']['step']!='save' and not st()['job']['end']:time.sleep(.002)
+    api('stop');j=wait();ok('bewaren stoppen: niets achtergelaten',j['code'] in('stopped','') and not [x for x in os.listdir(I) if x.endswith('.part')],j)
+    sh(f'cat /dev/zero > {I}vol; sync; truncate -s -3M {I}vol; sync');n0=len(os.listdir(I));api('save',drive=dev(S));j=wait();ok('bewaren: schijf vol',j['code']=='space' and len(os.listdir(I))==n0,j);os.unlink(I+'vol')
+    ok('bewaren: systeemschijf geweigerd','"gone"' in h('read','--id',idd,'--home','/mnt/uwhome'))
     # ---- old versions
     I='/mnt/uwhome/ISO/';note=lambda n:open(I+n+'.sha256','w').write('0'*64+'  '+n+'\n')
     for n in('glyph-0.9.8-amd64.iso','glyph-0.10.0-amd64.iso','glyph-0.9.7-amd64.iso','debian-13.7.0-arm64-netinst.iso','debian-live-13.7.0-amd64-gnome.iso'):open(I+n,'w').write('oud')

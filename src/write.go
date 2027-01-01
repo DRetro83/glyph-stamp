@@ -127,7 +127,7 @@ func writeImage(d device, size int64, in io.Reader, check bool, dropCache func()
 			return err
 		}
 		if n > 0 {
-			for n%4096 != 0 { // whole sectors only
+			for n%4096 != 0 && total+int64(n) < size { // whole sectors only; the drive itself can end halfway
 				b[n] = 0
 				n++
 			}
@@ -248,6 +248,10 @@ func helper(args []string) int {
 				return errStopped
 			}
 			if err := writeDrive(*d, in, *check); err != nil {
+				return err
+			}
+		case "read":
+			if err := readDrive(*d); err != nil {
 				return err
 			}
 		case "wipe":

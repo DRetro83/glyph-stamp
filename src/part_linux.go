@@ -86,7 +86,7 @@ func changeDrive(d Drive, c Change, uid int) error {
 			return err
 		}
 	}
-	f, err := openDrive(d) // closes everything on it, and fails when something is still in use
+	f, err := openDrive(d, os.O_RDWR) // closes everything on it, and fails when something is still in use
 	if err != nil {
 		return err
 	}

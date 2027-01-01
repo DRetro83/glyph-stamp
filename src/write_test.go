@@ -55,6 +55,17 @@ func TestEnds(t *testing.T) {
 	}
 }
 
+// A copy of a whole drive has to fit back on it, whatever its size.
+func TestWhole(t *testing.T) {
+	size := int64(20<<20 + 3*512)
+	img := make([]byte, size)
+	_, _ = rand.Read(img)
+	d := &ram{make([]byte, size), size}
+	if err := writeImage(d, size, bytes.NewReader(img), true, func() {}); err != nil || !bytes.Equal(d.b, img) {
+		t.Fatal(err)
+	}
+}
+
 func TestOlderName(t *testing.T) {
 	for _, x := range []struct {
 		a, b string
